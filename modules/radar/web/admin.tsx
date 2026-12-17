@@ -3,7 +3,7 @@ import { RingMark } from "@aihot/site/brand/Logo.tsx";
 import { pageMeta } from "@aihot/web/lib/seo";
 import type {
   RadarAdminConfig, RadarAdminOverview, RadarAdminSourceRow, RadarAdminSources, RadarDirection,
-  RadarDisplaySettings, RadarModelView, RadarSelectionSettings,
+  RadarDisplaySettings, RadarModelView, RadarNetworkSettings, RadarSelectionSettings,
 } from "@aihot/contracts/radar";
 
 export function meta() {
@@ -42,7 +42,7 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "selection", label: "筛选与展示" },
   { key: "sources", label: "信源" },
   { key: "model", label: "模型 API" },
-  { key: "site", label: "站务与 RSS" },
+  { key: "site", label: "站点与网络" },
 ];
 
 const SOURCE_TYPE_LABEL: Record<SourceType, string> = {
@@ -174,6 +174,7 @@ export default function RadarAdminPage() {
   const [directions, setDirections] = useState<RadarDirection[]>([]);
   const [selection, setSelection] = useState<RadarSelectionSettings | null>(null);
   const [display, setDisplay] = useState<RadarDisplaySettings | null>(null);
+  const [network, setNetwork] = useState<RadarNetworkSettings | null>(null);
   const [modelForm, setModelForm] = useState<ModelForm | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,6 +203,7 @@ export default function RadarAdminPage() {
     setDirections(nextConfig.directions);
     setSelection(nextConfig.selection);
     setDisplay(nextConfig.display);
+    setNetwork(nextConfig.network);
     setModelForm(modelFormFrom(nextConfig.model));
   }, []);
 
@@ -249,6 +251,7 @@ export default function RadarAdminPage() {
       setModelForm(null);
       setSelection(null);
       setDisplay(null);
+      setNetwork(null);
       setDirections([]);
       setError(null);
       setNotice(null);
@@ -286,9 +289,9 @@ export default function RadarAdminPage() {
           {error && <div className="mt-4 rounded-control border border-hot/30 bg-hot/10 px-3 py-2 text-ui-label text-hot">{error}</div>}
           {!session.adminConfigured ? (
             <div className="mt-5 space-y-3 rounded-control border border-line bg-bg p-4 text-ui-label leading-relaxed text-ink-2">
-              <p className="font-semibold text-ink">还需要设置三项安全配置</p>
-              <p>在 <code className="rounded-control bg-bg-sunk px-1 py-0.5">.env</code> 中填写 <code className="rounded-control bg-bg-sunk px-1 py-0.5">ADMIN_PASSWORD</code>、<code className="rounded-control bg-bg-sunk px-1 py-0.5">SESSION_SECRET</code> 和 <code className="rounded-control bg-bg-sunk px-1 py-0.5">RADAR_MASTER_KEY</code>，然后重启服务。</p>
-              <p>可以用 <code className="rounded-control bg-bg-sunk px-1 py-0.5">npm run init-env</code> 自动生成这些随机密钥，或运行 <code className="rounded-control bg-bg-sunk px-1 py-0.5">openssl rand -hex 32</code> 生成 32 字节主密钥。密钥不会显示在页面或日志中。</p>
+              <p className="font-semibold text-ink">后台密码尚未初始化</p>
+              <p>Docker 首次启动会自动生成管理后台密码并打印在容器日志中，同时保存在数据卷的 <code className="rounded-control bg-bg-sunk px-1 py-0.5">/data/secrets.json</code>。</p>
+              <p>本地开发可在 <code className="rounded-control bg-bg-sunk px-1 py-0.5">.env</code> 中设置 <code className="rounded-control bg-bg-sunk px-1 py-0.5">ADMIN_PASSWORD</code> 和 <code className="rounded-control bg-bg-sunk px-1 py-0.5">SESSION_SECRET</code>，或运行 <code className="rounded-control bg-bg-sunk px-1 py-0.5">npm run init-env</code>。</p>
             </div>
           ) : (
             <form onSubmit={login} className="mt-5 space-y-3">
@@ -308,7 +311,7 @@ export default function RadarAdminPage() {
     );
   }
 
-  if (!config || !overview || !sources || !selection || !display || !modelForm) {
+  if (!config || !overview || !sources || !selection || !display || !network || !modelForm) {
     if (error) {
       return (
         <div className="flex min-h-dvh items-center justify-center bg-bg px-4 text-ink">
@@ -360,6 +363,13 @@ export default function RadarAdminPage() {
     setDisplay(res.display);
     setConfig((current) => current ? { ...current, display: res.display } : current);
     setNotice("展示字段已保存，刷新网页或 RSS 后生效。");
+  });
+
+  const saveNetwork = () => void run("network", async () => {
+    const res = await api<{ network: RadarNetworkSettings }>("/network", { method: "PUT", body: JSON.stringify(network) });
+    setNetwork(res.network);
+    setConfig((current) => current ? { ...current, network: res.network } : current);
+    setNotice("出网代理已保存，后续抓取立即生效。");
   });
 
   const persistModel = async () => {
@@ -850,8 +860,8 @@ export default function RadarAdminPage() {
                 <div><dt className="text-ink-4">配置来源</dt><dd className="mt-0.5 text-ink-2">{config.model.source === "admin" ? "后台加密保存" : config.model.source === "environment" ? "环境变量" : "无"}</dd></div>
                 <div><dt className="text-ink-4">当前密钥</dt><dd className="mt-0.5 break-all font-mono text-ui-caption-lg text-ink-2">{config.model.apiKeyMasked || "—"}</dd></div>
                 <div><dt className="text-ink-4">最近更新</dt><dd className="mt-0.5 text-ink-2">{config.model.updatedAt ? new Date(config.model.updatedAt).toLocaleString("zh-CN") : "—"}</dd></div>
-                <div><dt className="text-ink-4">模型调用开关</dt><dd className="mt-0.5 text-ink-2">{config.site.modelCallsEnabled ? "已开启（MODEL_CALLS_ENABLED=true）" : "已关闭（需在 .env 设为 true）"}</dd></div>
-                <div><dt className="text-ink-4">采集开关</dt><dd className="mt-0.5 text-ink-2">{config.site.collectionEnabled ? "已开启（COLLECT_ENABLED=true）" : "已关闭（需在 .env 设为 true）"}</dd></div>
+                <div><dt className="text-ink-4">模型调用开关</dt><dd className="mt-0.5 text-ink-2">{config.site.modelCallsEnabled ? "已开启" : "已关闭（可用 MODEL_CALLS_ENABLED=true 开启）"}</dd></div>
+                <div><dt className="text-ink-4">采集开关</dt><dd className="mt-0.5 text-ink-2">{config.site.collectionEnabled ? "已开启" : "已关闭（可用 COLLECT_ENABLED=true 开启）"}</dd></div>
               </dl>
               <p className="mt-4 rounded-control border border-line-soft bg-bg p-3 text-ui-caption-lg leading-relaxed text-ink-3">
                 保存模型配置后，论文分析与周报摘要都会优先使用这里的连接；测试连接会产生一次很小的模型调用。
@@ -872,6 +882,22 @@ export default function RadarAdminPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={() => compose("due")} disabled={busy !== null} className={btnSecondary}>补齐到期报告</button>
               </div>
+            </Card>
+
+            <Card
+              title="出网代理"
+              description="抓取海外期刊（Crossref / OpenAlex）或海外网页时使用的 HTTP 代理。留空表示直连；保存后立即生效，无需重启。"
+              actions={<button type="button" onClick={saveNetwork} disabled={busy !== null} className={btnPrimary}>{busy === "network" ? "保存中…" : "保存代理"}</button>}
+            >
+              <Field label="HTTP 代理地址" hint="例如 http://host.docker.internal:7890（宿主机代理）或 http://192.168.1.2:7890（局域网代理）；只支持 HTTP/HTTPS。">
+                <input
+                  type="url"
+                  value={network.egressProxyUrl}
+                  onChange={(event) => setNetwork({ ...network, egressProxyUrl: event.target.value })}
+                  className={inputClass}
+                  placeholder="http://host.docker.internal:7890"
+                />
+              </Field>
             </Card>
 
             <Card title="RSS 订阅" description="所有 RSS 均为公开地址，可直接添加到任意阅读器。">

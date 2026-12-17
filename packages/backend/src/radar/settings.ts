@@ -9,6 +9,7 @@ import { EDITION_TIMES, SITE } from "@aihot/site";
 import { collectionEnabled, config, credential, modelCallsEnabled } from "../config.ts";
 import { sql } from "../db.ts";
 import { audit } from "../audit.ts";
+import { getNetworkSettings } from "../lib/network-settings.ts";
 import {
   broadcastLocalCacheScope, dispatchLocalCacheInvalidation, matchesCacheScope, notifyPublicCache, registerLocalCacheInvalidator,
 } from "../lib/cache-notify.ts";
@@ -424,10 +425,10 @@ export async function siteInfo(): Promise<RadarSiteInfo> {
 }
 
 export async function adminConfig(): Promise<RadarAdminConfig> {
-  const [directions, selection, display, model, site] = await Promise.all([
-    getDirections(), getSelection(), getDisplay(), modelView(), siteInfo(),
+  const [directions, selection, display, network, model, site] = await Promise.all([
+    getDirections(), getSelection(), getDisplay(), getNetworkSettings(), modelView(), siteInfo(),
   ]);
-  return { directions, selection, display, model, site };
+  return { directions, selection, display, network, model, site };
 }
 
 export function configFingerprint(value: unknown): string {

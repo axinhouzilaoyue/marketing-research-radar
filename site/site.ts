@@ -240,7 +240,7 @@ export const DEPLOYMENT = {
    */
   imageUpstreamBudget: null as null | { mbPerMinute: number; gbPerDay: number },
   /**
-   * 已实测应由服务器直接连接、不走出网代理（EGRESS_PROXY_URL）的域名，采集和图片共用（选填）。
+   * 已实测应由服务器直接连接、不走出网代理（后台网络设置或 EGRESS_PROXY_URL 兜底）的域名，采集和图片共用（选填）。
    * 每次重定向重新按目标域名选路，直连仍检查实际连接地址。
    */
   directFetchHosts: [] as string[],

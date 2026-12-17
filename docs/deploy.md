@@ -1,77 +1,71 @@
 # 部署与运维
 
-Marketing Research Radar 只运行三个角色：PostgreSQL（必需）、单进程 API（同时提供网页、RSS 和 REST API）和单个 worker。只保留论文抓取、筛选、日报/周报、研究方向和备份，适合个人服务器和树莓派长期运行。
+Marketing Research Radar 只运行两个容器：PostgreSQL（必需）和应用容器（内部同时启动 API 与 worker 两个 Node 进程）。只保留论文抓取、筛选、日报/周报、研究方向和备份，适合个人服务器和树莓派长期运行。
 
 ## 1. Docker 快速开始
 
 服务器只需要 Docker 和 Docker Compose v2，不需要 Node.js，也不需要在本地或服务器上打包镜像。树莓派请使用 64 位系统（`aarch64`）；镜像会自动选择 `linux/amd64` 或 `linux/arm64`。
 
 ```bash
-git clone <你的仓库地址> marketing-research-radar
+git clone https://github.com/axinhouzilaoyue/marketing-research-radar.git
 cd marketing-research-radar
 
-# 用一次性容器生成 .env，不需要在服务器上安装 Node.js
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/app -w /app \
-  node:24-trixie-slim node scripts/init-env.ts \
-  --image ghcr.io/<GitHub用户名>/marketing-research-radar:latest
-
+# 编辑 docker-compose.yml，把 app.environment 里的 SITE_URL 改成实际访问地址
 docker compose pull
 docker compose up -d
 ```
 
-镜像由 GitHub Actions 在推送到 `main`、推送 `v*` 标签或手动触发时自动构建并推送到 GHCR。`init-env` 会生成带随机密码和密钥的 `.env`，并拒绝覆盖已有文件。如果生成时没有传 `--image`，编辑 `.env` 补上 `MRR_IMAGE` 即可。
+镜像由 GitHub Actions 在推送到 `main`、推送 `v*` 标签或手动触发时自动构建并推送到 GHCR；本仓库的镜像包为公开状态，服务器可以直接拉取。
 
-启动后打开 `http://服务器地址:3000`，管理后台在 `/admin`。登录密码在 `.env` 的 `ADMIN_PASSWORD` 中。
+用 Dockge 部署时，新建一个 stack，把仓库里的 `docker-compose.yml` 粘贴进去，只需要改其中的 `SITE_URL` 即可。
 
-首次启动时：
+启动后打开 `http://服务器地址:3000`，管理后台在 `/admin`。首次启动时：
 
-- `setup` 容器执行数据库迁移、导入 `industry/sources.json` 中的默认信源，然后退出；重复启动不会覆盖后台已修改的信源。
+- 应用容器会自动生成内部密钥并保存到数据卷 `/data/secrets.json`，同时生成管理后台密码并打印在容器日志中。
+- 数据库迁移和默认信源导入会根据需要自动执行，重复启动不会覆盖后台已修改的信源。
+- 应用容器同时运行 API（网页、RSS、公开 API 和 `/api/radar/*` 管理接口）与 worker（抓取、模型分析、定时生成报告和备份）两个进程。
 - `db` 是 PostgreSQL 17，只暴露给同一 Docker 网络，不对公网开放。
-- `api` 在 3000 端口提供网页、RSS、公开 API 与 `/api/radar/*` 管理接口。
-- `worker` 负责抓取、模型分析和定时生成报告。
 
-查看状态和日志：
+查看状态、日志和初始密码：
 
 ```bash
 docker compose ps
-docker compose logs -f --tail 100 api worker
+docker compose logs -f --tail 100 app
+docker compose exec app cat /data/admin-password
 ```
 
-## 2. 配置 `.env`
+`/data/admin-password` 保存当前生效的后台登录密码（除非使用了 `AIHOT_CREDENTIALS_DIR` 自定义凭据目录）。
 
-至少检查以下几项：
+## 2. 配置
 
-| 变量 | 说明 |
+Docker Compose 里通常只需要改一项：
+
+| 位置 | 说明 |
 |---|---|
-| `MRR_IMAGE` | GitHub Actions 构建的镜像地址，例如 `ghcr.io/<GitHub用户名>/marketing-research-radar:latest` |
-| `SITE_URL` | 读者实际访问的地址，例如 `https://radar.example.com`；本机试用保持 `http://localhost:3000`。RSS、原文跳转和分享链接都以它为准 |
-| `ADMIN_PASSWORD` | `/admin` 登录密码；修改后需要重启 `api`，旧会话随之失效 |
-| `SESSION_SECRET` | 后台会话签名密钥，至少 16 位随机字符 |
-| `RADAR_MASTER_KEY` | 模型 API Key 的加密主密钥，32 字节（64 位十六进制或 Base64）；丢失后需要在后台重新填写模型密钥 |
-| `IMG_PROXY_SIGN_SECRET` | 图片代理签名密钥，生产环境必填 |
-| `POSTGRES_PASSWORD` | Docker 内置 PostgreSQL 密码 |
-| `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED` | 只认小写 `true`；调试时可临时改为 `false`，停止抓取或停止模型调用 |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 未在后台保存模型配置时的环境变量兜底，也可先留空，启动后在后台填写 |
-| `PORT` | 对外映射端口，默认 `3000`。前面有反向代理时可写 `127.0.0.1:3000`，只允许本机代理访问 |
-| `EGRESS_PROXY_URL` | 可选；抓海外期刊或网页时使用的 HTTP 代理。Docker 内应写 `http://host.docker.internal:7890`，不能写 `127.0.0.1`；模型调用不走它 |
-| `OPENALEX_API_KEY` | 可选；补全 Crossref 缺失摘要时使用的 OpenAlex API Key，不填也可用公共额度 |
-| `DATABASE_POOL_MAX` / `NODE_OPTIONS` | 性能参数；Compose 默认连接池 6、Node 旧生代上限 384 MB，小内存机器可保持默认 |
+| `SITE_URL`（`docker-compose.yml`） | 读者实际访问的地址，例如 `https://radar.example.com`；本机试用保持 `http://localhost:3000`。RSS、原文跳转、分享链接和后台 Cookie 都以它为准 |
+| 后台「站点与网络」→「出网代理」 | 抓海外期刊（Crossref / OpenAlex）或海外网页时的 HTTP 代理；留空直连，保存后立即生效，无需重启 |
+| 后台「模型 API」 | 模型服务商、Base URL、模型名、API Key、超时等，加密存入数据库 |
+| `ADMIN_PASSWORD`（可选） | 想固定后台密码时加入 `app.environment`；不填则首次启动自动生成 |
+| `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED`（可选） | 镜像默认开启；需要暂停抓取或模型调用时设为 `false` |
+| `OPENALEX_API_KEY`（可选） | 补全 Crossref 缺失摘要时使用的 OpenAlex API Key；不填也可用公共额度 |
 
-所有密钥都只给后端进程使用，不要提交 `.env`，也不要写进镜像或前端代码。修改 `.env` 后执行：
+数据库账号、数据目录、容器端口和内部密钥都有默认值，不需要在 compose 里填写。`/data/secrets.json` 保存自动生成的 `SESSION_SECRET`、`IMG_PROXY_SIGN_SECRET`、`RADAR_MASTER_KEY` 和管理员密码，随 `data` 数据卷持久化；环境变量可以覆盖它们，但一般不需要。
+
+修改 `docker-compose.yml` 后执行：
 
 ```bash
-docker compose up -d --force-recreate api worker
+docker compose up -d
 ```
 
 ### Docker 内使用宿主机代理
 
-`EGRESS_PROXY_URL` 是给 API/worker 容器里的采集器用的。容器里的 `127.0.0.1` 指的是容器自身，不是你的 Mac 或 Linux 宿主机，所以本机代理需要让容器能访问到：
+出网代理在后台「站点与网络」→「出网代理」里配置，不需要写进 compose。容器里的 `127.0.0.1` 指容器自身，不是宿主机；`docker-compose.yml` 已通过 `extra_hosts` 提供 `host.docker.internal`，所以本机代理可以填：
 
-```dotenv
-EGRESS_PROXY_URL=http://host.docker.internal:7890
+```text
+http://host.docker.internal:7890
 ```
 
-`docker-compose.yml` 已通过 `extra_hosts: host.docker.internal:host-gateway` 提供这个域名，macOS Docker Desktop 和 Linux 都适用。代理软件要监听 `0.0.0.0`（或允许 Docker 网段访问），而不是只绑定 `127.0.0.1`。模型 API 请求使用后台或 `LLM_BASE_URL` 配置的地址，不经过 `EGRESS_PROXY_URL`。
+代理软件需要监听 `0.0.0.0`（或允许 Docker 网段访问），不能只绑定 `127.0.0.1`。也可以填局域网内其他机器的地址，例如 `http://192.168.1.2:7890`。模型 API 请求使用后台配置的地址，不走出网代理。保存后 API 和 worker 会立即读取新设置，不需要重启容器。
 
 ## 3. 模型 API 与后台
 
@@ -82,9 +76,10 @@ EGRESS_PROXY_URL=http://host.docker.internal:7890
 3. API Key 使用 AES-256-GCM 加密保存到数据库，页面和接口只返回脱敏值；保存时留空表示沿用旧密钥。
 4. 在「研究方向」按需新增、修改、停用或删除方向；留空表示按市场营销学整体判断，不会在代码里写死。
 5. 在「筛选与展示」调整最低入选分数、学术优先、产业与政策开关、征稿排除开关，以及作者、期刊、阶段、DOI、原标题、原摘要、PDF、卷期页码的公开展示。
-6. 在「信源」通过 ISSN 添加国际期刊（经 Crossref 抓取），或添加中文期刊/机构 RSS；可修改名称、期刊、来源类型、发表阶段、作者/摘要 CSS 选择器和抓取间隔。
+6. 在「站点与网络」→「出网代理」填写抓海外期刊所需的 HTTP 代理；留空表示直连。
+7. 在「信源」通过 ISSN 添加国际期刊（经 Crossref 抓取），或添加中文期刊/机构 RSS；可修改名称、期刊、来源类型、发表阶段、作者/摘要 CSS 选择器和抓取间隔。
 
-模型 API Key 也可以通过 `RADAR_MASTER_KEY_FILE` 从文件读取主密钥，适合 Docker secrets 或 systemd 凭据管理。不要把模型密钥直接写进公开仓库或聊天记录。
+自动生成的 `RADAR_MASTER_KEY` 保存在 `/data/secrets.json`，备份数据库时请一并备份 `data` 卷；否则已保存的模型 API Key 无法解密，需要在后台重新填写。需要独立文件时也可以用 `RADAR_MASTER_KEY_FILE` 覆盖。不要把模型密钥写进公开仓库或聊天记录。
 
 ## 4. 出刊与抓取节奏
 
@@ -92,7 +87,7 @@ EGRESS_PROXY_URL=http://host.docker.internal:7890
 - 日报每天北京时间 `08:00` 生成，覆盖此前 24 小时。
 - 周报每周一北京时间 `09:00` 生成，汇总上一自然周。
 - 只生成日报与周报，不提供月报。
-- worker 每半小时检查一次到期报告，停机或失败后会自动补刊；已生成的期次不会自动重写，除非后台手动触发生成。
+- 应用容器内的 worker 每半小时检查一次到期报告，停机或失败后会自动补刊；已生成的期次不会自动重写，除非后台手动触发生成。
 - 默认信源按 `journal_list_2026.csv` 配置：44 本国际期刊（42 本主清单默认启用、2 本备选默认关闭）、9 本中文期刊和 1 个行业补充源。首次导入会写入回填窗口内的清单，模型分析与单轮详情页补全按队列逐步完成，初始内容会分批出现。
 - 中文期刊分别使用官网 RSS、文章列表或公开 OA 接口；《管理评论》的列表地址来自其官网跳转到的期刊平台地址。若站点改版，可在后台修改对应信源的选择器或暂停它。
 - 国际期刊首次导入按 `initialBackfillMonths` 回填（默认近 1 个月），不再限制“只取 2–4 篇”；Crossref 每轮最多翻 10 页（1000 条），后续轮询每次回看 14 天，迟到入库的记录也会被接纳。中文期刊按各自列表抓取（《营销科学学报》按 6 个月跨期回填），单轮详情页读取有上限，未读完的条目在后续轮次补全。
@@ -111,7 +106,7 @@ EGRESS_PROXY_URL=http://host.docker.internal:7890
 
 ## 6. 域名、HTTPS 与反向代理
 
-项目不内置 Caddy/Nginx，也不自动申请证书。把域名解析到服务器后，用你已有的反向代理指向 `127.0.0.1:3000`，并把 `.env` 中的 `SITE_URL` 改成最终公开地址，例如 `https://radar.example.com`。
+项目不内置 Caddy/Nginx，也不自动申请证书。把域名解析到服务器后，用你已有的反向代理指向 `127.0.0.1:3000`，并把 `docker-compose.yml` 里的 `SITE_URL` 改成最终公开地址，例如 `https://radar.example.com`，然后执行 `docker compose up -d`。如果希望端口只对本机反向代理开放，可把 compose 的 `ports` 改成 `"127.0.0.1:3000:3000"`。
 
 Caddy 最小配置：
 
@@ -146,23 +141,23 @@ location / {
 `.github/workflows/docker.yml` 每次推送都会构建 `linux/amd64` 与 `linux/arm64` 两个架构，并推送到：
 
 ```text
-ghcr.io/<GitHub用户名>/<仓库名>:latest
+ghcr.io/axinhouzilaoyue/marketing-research-radar:latest
 ```
 
 树莓派 4/5 使用 64 位系统（`uname -m` 显示 `aarch64`）时，`docker compose pull` 会自动拉取 arm64 版本；普通 x86 服务器拉取 amd64 版本。不需要在树莓派上编译，也不需要修改 `docker-compose.yml` 里的镜像配置。
 
-如果 GitHub 仓库或容器包是私有的，先在服务器执行一次 `docker login ghcr.io`。如果希望服务器不登录也能拉取，可以在 GitHub 仓库的 Packages 页面把容器包可见性改为 Public。
+本仓库和镜像包为公开状态，通常不需要登录 GHCR；如果以后改成私有，先在服务器执行一次 `docker login ghcr.io`，或把容器包可见性改回 Public。
 
 低配置设备的建议：
 
-- 保持单 `worker` 实例，不要增加并发 worker。
+- 只运行一份应用容器；应用容器内已固定运行一个 worker，不要再额外启动副本。
 - 期刊抓取间隔保持 6–24 小时，不要设成几分钟。
 - 优先关闭暂时不看的信源，或把 `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED` 设为 `false` 暂停抓取和模型调用。
-- 保持 Compose 默认的 `NODE_OPTIONS=--max-old-space-size=384` 和较小的 PostgreSQL 内存参数。
+- 镜像已默认设置 `NODE_OPTIONS=--max-old-space-size=384` 和 `DATABASE_POOL_MAX=6`，适配 2GB 以上的 64 位设备。
 
 ## 8. 备份与恢复
 
-需要备份两部分：`.env` 和 PostgreSQL。上传的图片、本地缓存与临时文件在 Docker 的 `data` 卷（`marketing-research-radar_data`）；如果站点没有上传附件，数据库通常已足够。
+需要备份两部分：PostgreSQL 和 `data` 数据卷（包含自动生成的密钥、上传的图片、本地缓存与临时文件）。由于内部密钥在 `data` 卷里，数据库和 `data` 卷应尽量成对备份、成对恢复。
 
 手动导出数据库：
 
@@ -171,7 +166,7 @@ mkdir -p backups
 docker compose exec -T db pg_dump -U mrr -d mrr | gzip > backups/mrr-db-$(date +%F).sql.gz
 ```
 
-备份 `data` 卷：
+备份 `data` 卷（卷名取决于 Dockge 的 stack 名，可用 `docker volume ls` 确认，通常是 `<stack名>_data`）：
 
 ```bash
 docker run --rm \
@@ -180,31 +175,38 @@ docker run --rm \
   tar czf /backup/mrr-data-$(date +%F).tar.gz -C /data .
 ```
 
-同时把 `.env` 单独保存在安全位置。恢复时先停止 `api` 和 `worker`，把 `.dump`/`.sql.gz` 恢复到新的 PostgreSQL 数据库，必要时解压 `data` 卷，再启动服务。不要在没有备份的情况下执行 `docker compose down -v`，它会删除数据库卷和数据卷。
+恢复时先停止应用：
+
+```bash
+docker compose stop app
+```
+
+把 `.sql.gz` 恢复到 PostgreSQL，把 `data` 压缩包恢复到对应数据卷，再执行 `docker compose up -d`。不要在没有备份的情况下执行 `docker compose down -v`，它会删除数据库卷和数据卷。
 
 ## 9. 更新
 
 ```bash
+mkdir -p backups
 docker compose exec -T db pg_dump -U mrr -d mrr | gzip > backups/mrr-before-update-$(date +%F).sql.gz
 docker compose pull
 docker compose up -d
 ```
 
-代码推送后，等 GitHub Actions 的 **Build and publish Docker image** 完成，再执行上面的拉取命令。`docker-compose.yml` 设置了 `pull_policy: always`，会使用刚构建好的 `latest` 镜像。`setup` 会在新 `api` 和 `worker` 启动前执行迁移，并自动回填旧库的历史期刊可见性标记；旧的 Crossref 信源会按新的 14 天窗口抓取，无需手工改库。升级后检查：
+代码推送后，等 GitHub Actions 的 **Build and publish Docker image** 完成，再执行上面的拉取命令。`docker-compose.yml` 设置了 `pull_policy: always`，会使用刚构建好的 `latest` 镜像。应用容器启动时会自动执行数据库迁移和默认信源导入，然后启动 API 与 worker。升级后检查：
 
 ```bash
 docker compose ps
-docker compose logs --tail 100 api worker
+docker compose logs --tail 100 app
 curl -fsS https://radar.example.com/api/health
 ```
 
 ## 10. 常见问题
 
-- **后台提示页面打不开或登录失败**：检查 `ADMIN_PASSWORD`、`SESSION_SECRET`、`RADAR_MASTER_KEY` 是否已写入 `.env`，修改后是否重启了 `api`；生产环境缺少必填密钥会拒绝启动。
-- **抓取正常但内容不显示**：检查 `COLLECT_ENABLED`、`MODEL_CALLS_ENABLED` 是否为 `true`，后台「模型 API」是否已保存并测试通过，以及「研究方向」和「筛选与展示」是否符合预期。
+- **忘记后台密码或登录失败**：执行 `docker compose exec app cat /data/admin-password`；如果设置了 `ADMIN_PASSWORD` 环境变量，则以环境变量为准。修改密码后执行 `docker compose up -d` 让容器重新创建。
+- **抓取正常但内容不显示**：镜像默认开启抓取和模型调用；如果 `docker-compose.yml` 里覆盖成了 `false`，改回 `true`。同时检查后台「模型 API」是否已保存并测试通过，以及「研究方向」和「筛选与展示」是否符合预期。
 - **中文期刊缺作者**：在「信源」编辑对应 RSS 或网页列表信源，填写作者 CSS 选择器（RSS 从文章页读取；网页列表先读列表页，缺失时再读文章页）；没有作者或期刊元数据的期刊论文按规则不会进入推荐。
 - **论文没有摘要**：先在后台「信源」确认该信源最近一次抓取成功。Crossref 本身经常没有摘要，程序会自动用 OpenAlex 补；若 OpenAlex 也没有，就只能按标题等已有信息做轻量判断，不会抓取出版社全文。配置 `OPENALEX_API_KEY` 可以提高补全额度。
-- **Docker 抓取海外期刊超时**：检查 `EGRESS_PROXY_URL` 是否写成了容器内的 `127.0.0.1`，应改为 `http://host.docker.internal:7890`，并确认宿主机代理允许 Docker 访问。
+- **Docker 抓取海外期刊超时**：到后台「站点与网络」→「出网代理」检查代理地址是否写成了容器内的 `127.0.0.1`，应改为 `http://host.docker.internal:7890` 或局域网 IP，并确认代理软件监听 `0.0.0.0`。
 - **图片或外部链接无法打开**：点击“原文”直接访问期刊/DOI 页面；站点不缓存论文 PDF，也不绕过出版商的访问控制。
-- **RSS 没有新内容**：确认 `SITE_URL` 正确、worker 正在运行，并查看 `/feed.xml`、`/feed/daily.xml`、`/feed/weekly.xml`。日报在 08:00、周报在周一 09:00 后才可能生成新一期。
-- **忘记 `RADAR_MASTER_KEY`**：已保存的模型密钥无法解密，进入 `/admin` 的「模型 API」重新填写 API Key 即可；不需要清空数据库。
+- **RSS 没有新内容**：确认 `SITE_URL` 正确、应用容器日志中的 worker 正常运行，并查看 `/feed.xml`、`/feed/daily.xml`、`/feed/weekly.xml`。日报在 08:00、周报在周一 09:00 后才可能生成新一期。
+- **模型 API Key 无法解密**：确认 `data` 卷里的 `/data/secrets.json` 没有丢失；如果 `RADAR_MASTER_KEY` 变了，进入 `/admin` 的「模型 API」重新填写 API Key 即可，不需要清空数据库。

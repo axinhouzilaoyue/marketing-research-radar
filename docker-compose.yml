@@ -1,97 +1,29 @@
-# Marketing Research Radar — one application image, PostgreSQL, and no bundled reverse proxy.
-# Put your own HTTPS reverse proxy (Caddy, Nginx, Cloudflare Tunnel…) in front of the API port.
-# First run: generate .env with MRR_IMAGE and SITE_URL, then `docker compose pull && docker compose up -d`.
-name: marketing-research-radar
-
-x-app: &app
-  image: ${MRR_IMAGE:?请先在 .env 中设置 MRR_IMAGE，例如 ghcr.io/你的用户名/marketing-research-radar:latest}
-  pull_policy: always
-  restart: unless-stopped
-
-x-backend: &backend
-  <<: *app
-  env_file: .env
-  # Lets the container reach a proxy bound on the host via host.docker.internal (macOS and Linux).
-  extra_hosts:
-    - "host.docker.internal:host-gateway"
-  environment: &backend-env
-    NODE_ENV: production
-    DATABASE_URL: postgres://mrr:${POSTGRES_PASSWORD:-mrr}@db:5432/mrr
-    AIHOT_DATA_DIR: /data
-    DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-6}
-    NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=384}
-    # No proxy in front limits pushes to /api/ingest/items: the api does (per client and minute; 0 turns it off).
-    INGEST_RATE_LIMIT: ${INGEST_RATE_LIMIT:-10}
-  volumes:
-    - data:/data
-  depends_on:
-    db:
-      condition: service_healthy
-
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
-    command:
-      - postgres
-      - -c
-      - shared_buffers=64MB
-      - -c
-      - effective_cache_size=192MB
-      - -c
-      - work_mem=4MB
-      - -c
-      - maintenance_work_mem=64MB
-      - -c
-      - max_connections=30
     environment:
       POSTGRES_USER: mrr
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mrr}
+      POSTGRES_PASSWORD: mrr
       POSTGRES_DB: mrr
     volumes:
       - db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mrr -d mrr"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
 
-  # Applies the database migrations and seeds the default sources, then exits.
-  setup:
-    <<: *backend
-    restart: "no"
-    command: ["sh", "-c", "node scripts/migrate.ts && node scripts/seed.ts"]
-
-  api:
-    <<: *backend
-    command: ["node", "apps/api/src/main.ts"]
-    environment:
-      <<: *backend-env
-      API_HOST: 0.0.0.0
-      API_PORT: "3000"
-      SITE_URL: ${SITE_URL:-http://localhost:3000}
-      AIHOT_RELEASE: ${AIHOT_RELEASE:-}
-    ports:
-      - "${PORT:-3000}:3000"
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    depends_on:
-      setup:
-        condition: service_completed_successfully
-
-  worker:
-    <<: *backend
-    command: ["node", "apps/worker/src/main.ts"]
-    # Let the worker drain backups and paid calls (STOP_TIMEOUT_MS, 470 s), then close its database.
-    # Docker sends SIGTERM to the worker first; after this window it kills the remaining processes.
+  app:
+    image: ghcr.io/axinhouzilaoyue/marketing-research-radar:latest
+    pull_policy: always
+    restart: unless-stopped
     stop_grace_period: 515s
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      # 改成你的实际访问地址（树莓派 IP 或域名）
+      SITE_URL: http://localhost:3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/data
     depends_on:
-      setup:
-        condition: service_completed_successfully
+      - db
 
 volumes:
   db: {}

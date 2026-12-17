@@ -26,6 +26,10 @@ export interface RadarDisplaySettings {
   volumeIssuePages: boolean;
 }
 
+export interface RadarNetworkSettings {
+  egressProxyUrl: string;
+}
+
 export interface RadarModelView {
   configured: boolean;
   source: "admin" | "environment" | "none";
@@ -89,6 +93,7 @@ export interface RadarAdminConfig {
   directions: RadarDirection[];
   selection: RadarSelectionSettings;
   display: RadarDisplaySettings;
+  network: RadarNetworkSettings;
   model: RadarModelView;
   site: RadarSiteInfo;
 }

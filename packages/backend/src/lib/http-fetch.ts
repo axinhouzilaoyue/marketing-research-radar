@@ -5,12 +5,14 @@ import { Agent, Pool, ProxyAgent, errors, fetch as undiciFetch, getGlobalDispatc
 import { config } from "../config.ts";
 import { assertPublicUrl, guardedLookup } from "./url.ts";
 import { createEgressProxy, createEgressResolver, OUTBOUND_HTTP_OPTIONS } from "./egress-proxy.ts";
+import { getEgressProxyUrl } from "./network-settings.ts";
 import { DEPLOYMENT, SITE } from "@aihot/site";
 
 /**
  * Where a request leaves the host. "egress" (collection, bodies, images and other public data) goes
- * through the egress proxy when EGRESS_PROXY_URL is set (for example a rule-based proxy that connects
- * .cn and .local names and Chinese or private addresses directly and sends the rest abroad); the names
+ * through the egress proxy configured in the admin network settings (or the EGRESS_PROXY_URL
+ * environment fallback), for example a rule-based proxy that connects .cn and .local names and
+ * Chinese or private addresses directly and sends the rest abroad; the names
  * and address literals such a proxy would connect directly, plus the deployment's verified direct
  * hosts, are connected here instead, so the
  * connect-time address check still applies. A name sent through the proxy is resolved through it too
@@ -21,22 +23,33 @@ import { DEPLOYMENT, SITE } from "@aihot/site";
  */
 export type EgressRoute = "egress" | "direct" | "direct-first";
 
-let proxyAgent: ProxyAgent | null = null;
+interface EgressProxyState {
+  url: string;
+  agent: ProxyAgent;
+  resolver: ReturnType<typeof createEgressResolver>;
+}
+
+let proxyState: EgressProxyState | null = null;
 let directAgent: Agent | null = null;
 let privateFeedAgent: Agent | null = null;
 let pinnedCurve: Agent | null = null;
-let resolveEgress: ReturnType<typeof createEgressResolver> | null = null;
 
-function egressResolver() {
-  return resolveEgress ??= createEgressResolver(config.egressProxyUrl!, config.egressDnsUpstreams);
+/** The proxy agent and DoH resolver for one URL; rebuilt only when the admin changes the proxy. */
+function proxyFor(url: string): EgressProxyState {
+  if (proxyState?.url === url) return proxyState;
+  const resolver = createEgressResolver(url, config.egressDnsUpstreams);
+  const agent = createEgressProxy(url, resolver, destinationPool, config.egressPinDns);
+  if (proxyState) void proxyState.agent.close().catch(() => {});
+  proxyState = { url, agent, resolver };
+  return proxyState;
 }
 
 function hostOf(url: URL): string {
   return url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
 }
 
-function proxied(url: URL, route: EgressRoute, privateHosts: readonly string[]): boolean {
-  if (route !== "egress" || !config.egressProxyUrl) return false;
+function proxied(url: URL, route: EgressRoute, privateHosts: readonly string[], proxyUrl: string | null): boolean {
+  if (route !== "egress" || !proxyUrl) return false;
   const host = hostOf(url);
   return net.isIP(host) === 0 && !privateHosts.includes(host) && !host.endsWith(".cn") && !host.endsWith(".local") && !DEPLOYMENT.directFetchHosts.includes(host);
 }
@@ -49,11 +62,8 @@ function destinationPool(origin: string | URL, options: object): Pool {
   return new Pool(origin, { ...options, connections: DESTINATION_CONNECTIONS, connectTimeout: 8_000, keepAliveTimeout: 30_000, maxHeaderSize: limits?.[new URL(origin).hostname] });
 }
 
-function dispatcherFor(viaProxy: boolean, privateHost: boolean): Dispatcher | undefined {
-  if (viaProxy) {
-    proxyAgent ??= createEgressProxy(config.egressProxyUrl!, egressResolver(), destinationPool, config.egressPinDns);
-    return proxyAgent;
-  }
+function dispatcherFor(viaProxy: boolean, privateHost: boolean, proxyUrl: string | null): Dispatcher | undefined {
+  if (viaProxy) return proxyUrl ? proxyFor(proxyUrl).agent : undefined;
   if (config.allowPrivateNetworkFetch) return undefined;
   if (privateHost) {
     // The listed name may resolve to a private service; the address dialled is still checked.
@@ -258,6 +268,7 @@ async function acquireOrigin(origin: string, signal: AbortSignal) {
 }
 
 export async function guardedFetch(input: string, opts: GuardedFetchOptions = {}): Promise<GuardedResponse> {
+  const egressProxyUrl = await getEgressProxyUrl();
   // One budget includes DNS, every redirect and the body. Restarting it at each hop allowed a
   // nominal 20 s image request to occupy the API for minutes.
   const signal = AbortSignal.timeout(opts.timeoutMs ?? 20_000);
@@ -265,7 +276,7 @@ export async function guardedFetch(input: string, opts: GuardedFetchOptions = {}
   const configuredHost = hostOf(new URL(input));
   const privateHosts = opts.privateFeedHost && config.privateFeedHosts.includes(configuredHost) ? [configuredHost] : [];
   const check = (target: string) => withinDeadline(assertPublicUrl(target, config.allowPrivateNetworkFetch,
-    proxied(new URL(target), route, privateHosts) ? egressResolver() : undefined, privateHosts), signal);
+    egressProxyUrl && proxied(new URL(target), route, privateHosts, egressProxyUrl) ? proxyFor(egressProxyUrl).resolver : undefined, privateHosts), signal);
   let url = new URL(input);
   const maxRedirects = opts.maxRedirects ?? 5;
   const maxBytes = opts.maxBytes ?? 8 * 1024 * 1024;
@@ -296,10 +307,10 @@ export async function guardedFetch(input: string, opts: GuardedFetchOptions = {}
           throw error;
         });
       }
-      const viaProxy = proxied(url, route, privateHosts);
+      const viaProxy = proxied(url, route, privateHosts, egressProxyUrl);
       const privateHost = privateHosts.includes(hostOf(url));
-      const primary = dispatcherFor(viaProxy, privateHost);
-      const canSwitch = opts.route === "direct-first" && hop === 0 && proxied(url, "egress", privateHosts);
+      const primary = dispatcherFor(viaProxy, privateHost, egressProxyUrl);
+      const canSwitch = opts.route === "direct-first" && hop === 0 && proxied(url, "egress", privateHosts, egressProxyUrl);
       let requestStarted = false;
       const observe = (agent: Dispatcher | undefined) => canSwitch || opts.beforeSendError ? (agent ?? getGlobalDispatcher()).compose(dispatch => (options, handler) => {
         const onRequestStart = handler.onRequestStart;
@@ -324,7 +335,7 @@ export async function guardedFetch(input: string, opts: GuardedFetchOptions = {}
         if (canSwitch && !requestStarted && !signal.aborted && cause?.code === "UND_ERR_CONNECT_TIMEOUT") {
           route = "egress";
           url = await check(url.href);
-          return send(dispatcherFor(true, false));
+          return send(dispatcherFor(true, false, egressProxyUrl));
         }
         // Only a direct connection has a curve of its own to change, and only while the budget lasts:
         // a retry on an aborted signal fails the same way and hides the original error.

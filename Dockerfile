@@ -1,4 +1,5 @@
-# One image for every role: setup (migrations and seed), api (web SSR + API), and worker.
+# One image for the whole app: the container applies migrations, seeds default sources, and runs
+# the API (web SSR + REST/RSS) and worker (collection, analysis, reports, backups) together.
 # node:24-trixie-slim publishes linux/amd64 and linux/arm64 images (Raspberry Pi needs a 64-bit OS).
 # Build arg NPM_REGISTRY switches the npm registry (e.g. https://registry.npmmirror.com in mainland China).
 FROM node:24-trixie-slim AS base
@@ -24,9 +25,17 @@ COPY . .
 RUN npm run build -w @aihot/web && npm prune --omit=dev --no-audit --no-fund
 
 FROM base
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    API_HOST=0.0.0.0 \
+    API_PORT=3000 \
+    AIHOT_DATA_DIR=/data \
+    COLLECT_ENABLED=true \
+    MODEL_CALLS_ENABLED=true \
+    DATABASE_URL=postgres://mrr:mrr@db:5432/mrr \
+    DATABASE_POOL_MAX=6 \
+    NODE_OPTIONS=--max-old-space-size=384
 COPY --from=build --chown=node:node /app /app
 RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 3000
-CMD ["node", "apps/api/src/main.ts"]
+CMD ["node", "scripts/start.ts"]

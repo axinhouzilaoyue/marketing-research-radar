@@ -45,6 +45,7 @@ export const config = {
   apiPort: int("API_PORT", 3001),
   // Every generated absolute link uses this address, whatever Host a request arrives with.
   siteUrl: str("SITE_URL", SITE.defaultUrl).replace(/\/+$/, ""),
+  /** Optional environment fallback; the admin network setting takes precedence. */
   egressProxyUrl: env.EGRESS_PROXY_URL || null,
   /** DoH upstreams for resolving proxied hostnames, tried in order; default keeps the original first. */
   egressDnsUpstreams: (env.EGRESS_DNS_UPSTREAMS || "https://cloudflare-dns.com/dns-query, https://dns.google/resolve")

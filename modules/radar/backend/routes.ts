@@ -10,6 +10,7 @@ import { collectionEnabled } from "@aihot/backend/config";
 import { createSource, fetchNow, updateSource } from "@aihot/backend/admin/sources";
 import { queueProcessing } from "@aihot/backend/jobs/content";
 import { enqueueOn } from "@aihot/backend/jobs/queue";
+import { saveNetworkSettings } from "@aihot/backend/lib/network-settings";
 import { crossrefJournalConfig } from "@aihot/backend/sources/crossref-journal";
 import {
   adminConfig, modelView, publicSettings, saveDirections, saveDisplay, saveModel, saveSelection, testModel,
@@ -186,6 +187,10 @@ export function registerRadarRoutes(app: FastifyInstance): void {
 
   app.put("/api/radar/admin/display", admin(async (req, reply) => {
     return reply.send({ display: await saveDisplay(req.body, "admin") });
+  }));
+
+  app.put("/api/radar/admin/network", admin(async (req, reply) => {
+    return reply.send({ network: await saveNetworkSettings(req.body, "admin") });
   }));
 
   app.put("/api/radar/admin/model", admin(async (req, reply) => {

@@ -12,8 +12,8 @@
 - **中文呈现**：论文标题、摘要和推荐理由由 OpenAI 兼容模型生成中文版本；原标题、原摘要、期刊、作者、DOI、PDF、卷期页码可按需显示。
 - **公开阅读**：网页和 RSS 无需登录；RSS 包括精选、全部近期内容、日报、周报和分类订阅。
 - **固定出刊**：北京时间每天 08:00 生成日报，每周一 09:00 生成周报；不生成月报。
-- **轻量部署**：每篇材料只调用一次模型，不启用向量聚类、事件归并和全文翻译等重任务；单个 worker 进程加一个 PostgreSQL 容器即可运行，镜像同时支持 `linux/amd64` 与 `linux/arm64`。
-- **后台配置简单**：密码登录后，可在网页里管理研究方向、筛选规则、展示字段、信源和模型 API。模型 API Key 使用 `RADAR_MASTER_KEY` 以 AES-256-GCM 加密保存，页面只显示脱敏值，日志和公开接口不会包含密钥。
+- **轻量部署**：每篇材料只调用一次模型，不启用向量聚类、事件归并和全文翻译等重任务；一个应用容器（内含 API 与 worker 两个进程）加一个 PostgreSQL 容器即可运行，镜像同时支持 `linux/amd64` 与 `linux/arm64`。
+- **后台配置简单**：密码登录后，可在网页里管理研究方向、筛选规则、展示字段、信源、模型 API 和出网代理。模型 API Key 使用自动生成并保存在数据卷的主密钥以 AES-256-GCM 加密保存，页面只显示脱敏值，日志和公开接口不会包含密钥。
 - **明确不做**：不包含 MCP、模型预算限制、飞书/钉钉推送或反馈页，也不会默认向邮箱、微信等渠道主动推送；每日更新的默认出口是网页和 RSS。
 
 ## 默认信源
@@ -45,38 +45,34 @@ ghcr.io/<GitHub用户名>/<仓库名>:latest
 
 GitHub Actions 构建完成后，直接拉取即可，不需要在本机或树莓派上执行 `docker build` / `docker compose build`。树莓派使用 64 位系统时，Docker 会自动选择 `linux/arm64`。
 
-第一次推送后，如果镜像包是私有的而服务器没有登录 GHCR，可以到 GitHub 仓库的 **Packages** 页面把容器包可见性改为 **Public**；或者保持私有，在服务器执行一次 `docker login ghcr.io`。
+本仓库的镜像包为公开状态，通常不需要登录 GHCR；如果以后改为私有，可以在服务器执行一次 `docker login ghcr.io`，或在 GitHub 仓库的 **Packages** 页面把容器包可见性改回 **Public**。
 
 ## 快速开始
 
 服务器只需要 Docker 和 Docker Compose v2，不需要安装 Node.js，也不需要本地打包镜像。
 
 ```bash
-git clone <你的仓库地址> marketing-research-radar
+git clone https://github.com/axinhouzilaoyue/marketing-research-radar.git
 cd marketing-research-radar
 
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/app -w /app \
-  node:24-trixie-slim node scripts/init-env.ts \
-  --image ghcr.io/<GitHub用户名>/marketing-research-radar:latest
+# 编辑 docker-compose.yml，把 SITE_URL 改成实际访问地址（树莓派 IP 或域名）
 
 docker compose pull
 docker compose up -d
 ```
 
-打开 `http://localhost:3000`。管理后台在 `http://localhost:3000/admin`，登录密码在 `.env` 的 `ADMIN_PASSWORD` 中（`init-env` 会随机生成）。部署到服务器后，把 `.env` 里的 `SITE_URL` 改成实际访问地址；如果生成 `.env` 时没有传 `--image`，再补填 `MRR_IMAGE`。
+用 Dockge 部署时，不需要 clone 或下载其他文件：新建一个 stack，直接粘贴仓库里的 `docker-compose.yml`，只改 `SITE_URL` 即可。
 
-也可以生成配置时直接填入模型 API Key：
+打开 `http://localhost:3000`，管理后台在 `http://localhost:3000/admin`。首次启动会自动执行数据库迁移、导入默认信源，并在数据卷生成内部密钥；管理后台密码会打印在容器日志里（也可在 `/data/secrets.json` 的 `adminPassword` 查看）：
 
-```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/app -w /app \
-  node:24-trixie-slim node scripts/init-env.ts \
-  --image ghcr.io/<GitHub用户名>/marketing-research-radar:latest \
-  --llm-key <你的模型 API Key>
+```sh
+docker compose logs app | grep 管理后台密码
+docker compose exec app cat /data/admin-password
 ```
 
-模型地址和模型名默认指向 DeepSeek；使用其他 OpenAI 兼容服务时，修改 `.env` 里的 `LLM_BASE_URL`、`LLM_MODEL`，或启动后进入后台「模型 API」填写。模型可以随时在后台修改，点击「保存并测试」即可加密保存并验证连接。
+想固定后台密码时，在 `docker-compose.yml` 的 `app.environment` 里加一行 `ADMIN_PASSWORD: "你的密码"` 即可。模型 API 在后台「模型 API」里填写，点击「保存并测试」即可加密保存并验证连接；抓海外期刊需要代理时，在后台「站点与网络」→「出网代理」里填写，不需要改 compose。
 
-首次启动后，`setup` 会执行数据库迁移并导入默认信源；`api` 同时提供网页、REST API 和 RSS，`worker` 负责抓取、分析和定时报告。`.env` 中的 `MRR_IMAGE` 必须是实际镜像地址。
+应用容器会同时启动 API（网页、REST API 和 RSS）与 worker（抓取、分析和定时报告）两个进程；数据库迁移和默认信源导入也在容器启动时自动完成。
 
 项目必须使用 PostgreSQL；Compose 已内置 PostgreSQL 17 容器，不对公网开放端口，不需要另外安装或购买数据库。
 
@@ -91,7 +87,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/app -w /app \
 | 筛选与展示 | 调整最低分、学术优先、是否纳入产业与政策、是否排除征稿；控制作者、期刊、阶段、DOI、原标题、原摘要、PDF、卷期页码的公开展示 |
 | 信源 | 搜索并按启用状态、国际期刊、中文期刊或备选筛选；通过 ISSN 添加国际期刊（Crossref），或添加 RSS；修改名称、期刊、类型、发表阶段、作者/摘要选择器和抓取间隔；暂停、启用或立即抓取 |
 | 模型 API | 填写服务商、Base URL、模型名、API Key、温度、最大输出、超时、JSON 模式和额外请求参数；测试连接 |
-| 站务与 RSS | 查看站点地址、北京时间排程和 RSS 地址，补齐到期报告 |
+| 站点与网络 | 查看站点地址、北京时间排程和 RSS 地址；配置抓取海外期刊的出网代理；补齐到期报告 |
 
 展示字段会同时作用于公开网页、RSS、Markdown 导出和公开 API；原文链接始终保留。后台里的模型 API Key 只显示脱敏值，留空保存表示沿用现有密钥。
 
@@ -118,24 +114,19 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/app -w /app \
 
 ## 配置说明
 
-核心环境变量都在 `.env.example` 中：
+Docker Compose 默认只需要改 `docker-compose.yml` 里的 `SITE_URL`：
 
-| 变量 | 说明 |
+| 位置 | 说明 |
 |---|---|
-| `MRR_IMAGE` | GitHub Actions 构建出的镜像地址，例如 `ghcr.io/<GitHub用户名>/marketing-research-radar:latest` |
-| `SITE_URL` | 对外访问地址，用于生成 RSS、原文跳转和分享链接；部署到服务器时改成实际域名 |
-| `ADMIN_PASSWORD` | 后台登录密码；修改后旧会话失效 |
-| `SESSION_SECRET` | 后台会话签名密钥，至少 16 位随机字符 |
-| `RADAR_MASTER_KEY` | 模型 API Key 的加密主密钥，必须是 32 字节（64 位十六进制或 Base64）；务必备份 |
-| `IMG_PROXY_SIGN_SECRET` | 生产环境启动必填的图片签名密钥 |
-| `POSTGRES_PASSWORD` | Docker 内置 PostgreSQL 密码 |
-| `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED` | 只认小写 `true`；关闭后不采集、不调用模型，便于调试 |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 后台未保存模型配置时使用的环境变量兜底 |
-| `EGRESS_PROXY_URL` | 可选：抓取海外期刊时的出网代理；Docker 内填 `http://host.docker.internal:7890`，不要填 `127.0.0.1` |
-| `OPENALEX_API_KEY` | 可选：补全 Crossref 缺失摘要时使用的 OpenAlex API Key |
-| `NODE_OPTIONS` | Docker 默认 `--max-old-space-size=384`，适配低内存设备 |
+| `SITE_URL` | 对外访问地址，用于生成 RSS、原文跳转和分享链接；部署到服务器时改成实际 IP 或域名 |
+| 后台「站点与网络」 | 配置抓取海外期刊的出网代理；保存后立即生效，不需要改 compose |
+| 后台「模型 API」 | 配置 OpenAI 兼容模型、API Key、超时等参数 |
+| `ADMIN_PASSWORD`（可选） | 想固定后台密码时加入 `app.environment`；不填则首次启动自动生成并打印在日志 |
+| `/data/secrets.json` | 自动生成的会话密钥、图片签名密钥、模型加密主密钥和后台密码；随 `data` 数据卷保存，并与数据库一起备份 |
+| `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED`（可选） | 镜像默认 `true`；需要暂停抓取或模型调用时覆盖为 `false` |
+| `OPENALEX_API_KEY`（可选） | 补全 Crossref 缺失摘要时使用的 OpenAlex API Key，不填也可用公共额度 |
 
-完整部署、反向代理、树莓派、备份和排障说明见 [部署文档](docs/deploy.md)。
+更多可选环境变量见 `.env.example`；完整部署、反向代理、树莓派、备份和排障说明见 [部署文档](docs/deploy.md)。
 
 ## 更新部署
 
@@ -146,7 +137,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose 配置了 `pull_policy: always`，会拉取新的 `latest` 镜像；`setup` 会先执行数据库迁移和默认信源导入，再启动 `api` 与 `worker`。树莓派使用 64 位系统（`aarch64`），会直接拉取 `linux/arm64` 版本；普通服务器使用 `linux/amd64` 版本。
+Compose 配置了 `pull_policy: always`，会拉取新的 `latest` 镜像；应用容器启动时会自动执行数据库迁移、默认信源导入，并启动 API 与 worker。树莓派使用 64 位系统（`aarch64`），会直接拉取 `linux/arm64` 版本；普通服务器使用 `linux/amd64` 版本。
 
 ## 许可与来源
 

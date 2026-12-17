@@ -1,0 +1,13 @@
+AIHOT
+Copyright (c) 2026 数字生命卡兹克. The code is licensed under the MIT License (LICENSE).
+
+The name "AIHOT" and the AIHOT logo are not licensed under the MIT License. Please use your own name
+and logo for your site.
+
+This repository also contains third-party material under its own terms:
+
+- assets/og-fonts/: Noto Sans SC, SIL Open Font License 1.1 (assets/og-fonts/LICENSE).
+
+The journal sources in industry/sources.json and journal_list_2026.csv point to public publisher pages
+and APIs. Their content belongs to the respective publishers and authors; the site shows metadata,
+a short summary and a link to the original.

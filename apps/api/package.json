@@ -1,0 +1,20 @@
+{
+  "name": "@aihot/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@aihot/backend": "*",
+    "@aihot/contracts": "*",
+    "@aihot/industry": "*",
+    "@aihot/site": "*",
+    "fastify": "5.12.7",
+    "zod": "4.6.6"
+  }
+}

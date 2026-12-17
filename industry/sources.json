@@ -1,0 +1,547 @@
+{
+  "$comment": "首次启动导入（scripts/seed.ts），之后可在后台增删改。默认信源按 journal_list_2026.csv 配置：51 本主清单期刊启用，2 本备选期刊默认关闭，另保留 1 个 AMA 行业补充源。国际期刊用 crossref-journal 预设展开为 Crossref 采集配置；中文期刊使用官网 RSS、文章列表或公开期刊接口。",
+  "sources": [
+    {
+      "id": "crossref-journal-of-consumer-research",
+      "name": "Journal of Consumer Research",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "消费者行为核心", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0093-5301", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-consumer-psychology",
+      "name": "Journal of Consumer Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "消费者行为核心", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "1057-7408", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-psychology-and-marketing",
+      "name": "Psychology & Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "消费者行为核心", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0742-6046", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-marketing",
+      "name": "Journal of Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0022-2429", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-marketing-research",
+      "name": "Journal of Marketing Research",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0022-2437", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-marketing-science",
+      "name": "Marketing Science",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0732-2399", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-jams",
+      "name": "Journal of the Academy of Marketing Science",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0092-0703", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-ijrm",
+      "name": "International Journal of Research in Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0167-8116", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-retailing",
+      "name": "Journal of Retailing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0022-4359", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-service-research",
+      "name": "Journal of Service Research",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "1094-6705", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-business-research",
+      "name": "Journal of Business Research",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0148-2963", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-european-journal-of-marketing",
+      "name": "European Journal of Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0309-0566", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-advertising",
+      "name": "Journal of Advertising",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0091-3367", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-advertising-research",
+      "name": "Journal of Advertising Research",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0021-8499", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-interactive-marketing",
+      "name": "Journal of Interactive Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "1094-9968", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-international-marketing",
+      "name": "Journal of International Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1069-031X", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-public-policy-and-marketing",
+      "name": "Journal of Public Policy & Marketing",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0743-9156", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-marketing-letters",
+      "name": "Marketing Letters",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0923-0645", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-marketing-theory",
+      "name": "Marketing Theory",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1470-5931", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-qme",
+      "name": "Quantitative Marketing and Economics",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "营销与相关领域", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1570-7156", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-applied-psychology",
+      "name": "Journal of Applied Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0021-9010", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-personnel-psychology",
+      "name": "Personnel Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0031-5826", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-academy-of-management-journal",
+      "name": "Academy of Management Journal",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0001-4273", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-academy-of-management-review",
+      "name": "Academy of Management Review",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0363-7425", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-organization-science",
+      "name": "Organization Science",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1047-7039", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-management",
+      "name": "Journal of Management",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0149-2063", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-academy-of-management-annals",
+      "name": "Academy of Management Annals",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1941-6520", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-organizational-behavior",
+      "name": "Journal of Organizational Behavior",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0894-3796", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-occupational-and-organizational-psychology",
+      "name": "Journal of Occupational and Organizational Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0963-1798", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-organizational-behavior-and-human-decision-processes",
+      "name": "Organizational Behavior and Human Decision Processes",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0749-5978", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-organization-studies",
+      "name": "Organization Studies",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0170-8406", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-research-in-organizational-behavior",
+      "name": "Research in Organizational Behavior",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "组织行为与管理", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0191-3085", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-psychological-science",
+      "name": "Psychological Science",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "心理学", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0956-7976", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-personality-and-social-psychology",
+      "name": "Journal of Personality and Social Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 720,
+      "tags": ["国际期刊", "Crossref", "心理学", "核心追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0022-3514", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-experimental-psychology-general",
+      "name": "Journal of Experimental Psychology: General",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0096-3445", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-personality-and-social-psychology-bulletin",
+      "name": "Personality and Social Psychology Bulletin",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0146-1672", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-experimental-social-psychology",
+      "name": "Journal of Experimental Social Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0022-1031", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-cognition",
+      "name": "Cognition",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "0010-0277", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-psychological-bulletin",
+      "name": "Psychological Bulletin",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0033-2909", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-nature-human-behaviour",
+      "name": "Nature Human Behaviour",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "主题追踪"],
+      "config": { "preset": "crossref-journal", "issn": "2397-3374", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-judgment-and-decision-making",
+      "name": "Judgment and Decision Making",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "1930-2975", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-annual-review-of-psychology",
+      "name": "Annual Review of Psychology",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "心理学", "灵感扫描"],
+      "config": { "preset": "crossref-journal", "issn": "0066-4308", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-journal-of-consumer-behaviour",
+      "name": "Journal of Consumer Behaviour",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "消费者行为备选", "可选补充", "备选"],
+      "enabled": false,
+      "config": { "preset": "crossref-journal", "issn": "1472-0817", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "crossref-international-journal-of-advertising",
+      "name": "International Journal of Advertising",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["国际期刊", "Crossref", "广告研究备选", "可选补充", "备选"],
+      "enabled": false,
+      "config": { "preset": "crossref-journal", "issn": "0265-0487", "_aihot": {"initialBackfillMonths": 1} }
+    },
+    {
+      "id": "rss-nankai-management-review",
+      "name": "南开管理评论",
+      "kind": "rss",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "管理学", "核心追踪"],
+      "config": { "feedUrl": "https://nbr.nankai.edu.cn/rss/nkglpl/cn/current.xml", "academicMeta": {"sourceType": "journal", "journal": "南开管理评论", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 6} }
+    },
+    {
+      "id": "web-acta-psychologica-sinica",
+      "name": "心理学报",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "心理学", "核心追踪"],
+      "config": { "url": "https://journal.psych.ac.cn/xlxb/CN/article/showAsap.do", "itemSelector": "div.noselectrow", "linkSelector": "a.txt_biaoti", "titleSelector": "a.txt_biaoti", "authorSelector": ".abs_zuozhe_cn", "publishedAtSelector": ".txt_zhaiyao3", "sortByPublishedAt": true, "detail": {"summarySelector": "div.panel-body.line-height.text-justify p", "maxFetches": 24}, "allowUrlPrefixes": ["https://journal.psych.ac.cn/xlxb/CN/"], "academicMeta": {"sourceType": "journal", "journal": "心理学报", "stage": "网络首发"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "json-cqvip-marketing-science-journal",
+      "name": "营销科学学报",
+      "kind": "json_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "维普OA", "营销", "核心追踪"],
+      "config": { "url": "https://oa.cqvip.com/dajia-oa-app/api/journalSearchApi/paperLiteratures", "adapter": "cqvip_journal", "journalId": "59386X", "issueCount": 2, "titlePaths": ["title"], "summaryPaths": ["abstr"], "summaryIsBody": true, "authorPaths": ["authorInfo"], "publishedAtPath": "pubDate", "externalIdPath": "id", "urlTemplate": "https://oa.cqvip.com/paper/{raw:id}", "sortByPublishedAt": true, "skipPageExtraction": true, "acceptLanguage": "zh-CN,zh;q=0.9", "academicMeta": {"sourceType": "journal", "journal": "营销科学学报", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 6} }
+    },
+    {
+      "id": "web-management-world",
+      "name": "管理世界",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "管理学", "主题追踪"],
+      "config": { "url": "http://www.mwm.net.cn/web/bqym", "itemSelector": "ul.mr20", "linkSelector": "a.con1_text", "titleSelector": "a.con1_text", "authorSelector": ".auth", "publishedAtSelector": ".con1_date", "sortByPublishedAt": true, "detail": {"summarySelector": ".mrt20", "maxFetches": 16}, "allowUrlPrefixes": ["http://www.mwm.net.cn/web/xq"], "academicMeta": {"sourceType": "journal", "journal": "管理世界", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "web-journal-of-management-sciences-china",
+      "name": "管理科学学报",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "管理学", "主题追踪"],
+      "config": { "url": "https://jmsc.tju.edu.cn/jmsc/home", "baseUrl": "https://jmsc.tju.edu.cn/", "itemSelector": ".slideTxtBox .bd > ul:nth-child(1) .slideTxtBox_list", "linkSelector": ".slideTxtBox_list_title a", "titleSelector": ".slideTxtBox_list_title a", "authorSelector": ".slideTxtBox_list_author", "detail": {"publishedAtSelector": "meta[name=\"citation_date\"]", "summarySelector": "meta[name=\"description\"]", "maxFetches": 20}, "allowUrlPrefixes": ["https://jmsc.tju.edu.cn/jmsc/article/"], "academicMeta": {"sourceType": "journal", "journal": "管理科学学报", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "web-management-review",
+      "name": "管理评论",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "管理学", "主题追踪"],
+      "config": { "url": "http://123.57.61.11/jweb_glpl/CN/1003-1952/current.shtml", "itemSelector": "div.noselectrow", "linkSelector": "a.txt_biaoti", "titleSelector": "a.txt_biaoti", "authorSelector": ".abs_zuozhe", "detail": {"publishedAtSelector": "meta[name=\"citation_online_date\"]", "summarySelector": "div.panel-body.line-height.text-justify p", "maxFetches": 28}, "allowUrlPrefixes": ["http://123.57.61.11/jweb_glpl/CN/"], "academicMeta": {"sourceType": "journal", "journal": "管理评论", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "rss-foreign-economics-management",
+      "name": "外国经济与管理",
+      "kind": "rss",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "管理学", "主题追踪"],
+      "config": { "feedUrl": "https://qks.sufe.edu.cn/J/WJGL/rss.xml", "detail": {"authorSelector": ".article-detail-authors", "maxFetches": 16}, "academicMeta": {"sourceType": "journal", "journal": "外国经济与管理", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 12} }
+    },
+    {
+      "id": "web-advances-in-psychological-science",
+      "name": "心理科学进展",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "心理学", "主题追踪"],
+      "config": { "url": "https://journal.psych.ac.cn/xlkxjz/CN/article/showAsap.do", "itemSelector": "div.noselectrow", "linkSelector": "a.txt_biaoti", "titleSelector": "a.txt_biaoti", "authorSelector": ".abs_zuozhe_cn", "publishedAtSelector": ".txt_zhaiyao3", "sortByPublishedAt": true, "detail": {"summarySelector": "div.panel-body.line-height.text-justify p", "maxFetches": 12}, "allowUrlPrefixes": ["https://journal.psych.ac.cn/xlkxjz/CN/"], "academicMeta": {"sourceType": "journal", "journal": "心理科学进展", "stage": "网络首发"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "web-journal-of-psychological-science",
+      "name": "心理科学",
+      "kind": "web_list",
+      "tier": "T1",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["中文期刊", "心理学", "主题追踪"],
+      "config": { "url": "https://jps.ecnu.edu.cn/CN/current", "itemSelector": ".article-list li.noselectrow", "linkSelector": ".j-title-1 a", "titleSelector": ".j-title-1 a", "authorSelector": ".j-author", "detail": {"publishedAtSelector": "meta[name=\"dc.date\"]", "summarySelector": "meta[name=\"description\"]", "maxFetches": 28}, "allowUrlPrefixes": ["https://jps.ecnu.edu.cn/CN/"], "academicMeta": {"sourceType": "journal", "journal": "心理科学", "stage": "正式发表"}, "_aihot": {"initialBackfillMonths": 3} }
+    },
+    {
+      "id": "rss-ama-industry",
+      "name": "American Marketing Association",
+      "kind": "rss",
+      "tier": "T2",
+      "participation_mode": "editorial",
+      "interval_minutes": 1440,
+      "tags": ["行业补充", "实践"],
+      "config": { "feedUrl": "https://www.ama.org/feed/", "academicMeta": {"sourceType": "industry", "journal": "American Marketing Association", "stage": "行业动态"}, "_aihot": {"initialBackfillMonths": 1} }
+    }
+  ]
+}

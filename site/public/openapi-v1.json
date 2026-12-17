@@ -1,0 +1,638 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "{{siteName}} Public API",
+    "version": "{{version}}",
+    "description": "Anonymous, read-only API for readers and agents. No API key is required.\n\n{{siteName}} tracks academic marketing papers and a small amount of industry or policy material. Items carry paper metadata such as authors, journal, DOI, volume/issue/pages, PDF and original abstract when enabled in public display settings; links.original is always kept.\n\nEndpoints: recent items -> /api/v1/items; research directions -> /api/v1/agent/directions (Markdown) or /api/radar/public/directions (JSON); daily briefing -> /api/v1/dailies/latest; weekly roundup -> /api/v1/weeklies/latest; a complete local copy of the selected set -> /api/v1/selected/snapshot once, then /api/v1/selected/changes.\n\nPolling: use Cache-Control s-maxage as the minimum interval and send If-None-Match; an unchanged resource answers 304. On 429 or 503, honour Retry-After. There is no push channel.\n\nReport dates and weeks identify fixed editions, but corrections and withdrawn citations can change their public content. Revalidate retained copies with If-None-Match after Cache-Control expires.\n\nTitles and summaries are generated from third-party sources and may contain errors; the original is always linked in links.original.",
+    "termsOfService": "{{siteUrl}}/terms"
+  },
+  "servers": [
+    { "url": "{{siteUrl}}" }
+  ],
+  "externalDocs": {
+    "description": "Machine-readable OpenAPI document",
+    "url": "{{siteUrl}}/openapi-v1.json"
+  },
+  "paths": {
+    "/api/v1/items": {
+      "get": {
+        "operationId": "items",
+        "summary": "List recent public marketing research papers and updates",
+        "description": "Covers the last 24 hours or 7 days. Each item includes paper metadata when available; fields disabled in public display settings are returned as empty arrays or null, while links.original is always present.",
+        "parameters": [
+          { "$ref": "#/components/parameters/IfNoneMatch" },
+          { "name": "mode", "in": "query", "schema": { "type": "string", "enum": ["selected", "all"], "default": "selected" } },
+          { "name": "category", "in": "query", "schema": { "type": "string", "examples": ["{{categories}}"], "description": "Current values: {{categoryList}}." } },
+          { "name": "window", "in": "query", "schema": { "type": "string", "enum": ["24h", "7d"], "default": "7d" } },
+          { "name": "by", "in": "query", "schema": { "type": "string", "enum": ["timeline", "published"], "default": "timeline" } },
+          { "name": "q", "in": "query", "schema": { "type": "string", "minLength": 2, "maxLength": 200 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "Opaque query-bound cursor from the previous page." }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemsResponse" } } } },
+          "304": { "description": "Not modified" },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/dailies": {
+      "get": {
+        "operationId": "dailies",
+        "summary": "List daily report dates",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 180, "default": 30 } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DailiesResponse" } } } },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/dailies/latest": {
+      "get": {
+        "operationId": "latestDaily",
+        "summary": "Get the latest daily report",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DailyResponse" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/dailies/{date}": {
+      "get": {
+        "operationId": "dailyByDate",
+        "summary": "Get a daily report by date",
+        "parameters": [
+          { "name": "date", "in": "path", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DailyResponse" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/weeklies": {
+      "get": {
+        "operationId": "weeklies",
+        "summary": "List weekly report issues",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 60, "default": 12 } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WeekliesResponse" } } } },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/weeklies/latest": {
+      "get": {
+        "operationId": "latestWeekly",
+        "summary": "Get the latest weekly report",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WeeklyResponse" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/weeklies/{week}": {
+      "get": {
+        "operationId": "weeklyByWeek",
+        "summary": "Get a weekly report by ISO week",
+        "parameters": [
+          { "name": "week", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WeeklyResponse" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/selected/snapshot": {
+      "get": {
+        "operationId": "selectedSnapshot",
+        "summary": "Download a complete paginated snapshot of the selected set",
+        "parameters": [
+          { "name": "fields", "in": "query", "schema": { "type": "string", "enum": ["default", "minimal"], "default": "default" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 500 } },
+          { "name": "page", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SelectedSnapshot" } } } },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/selected/changes": {
+      "get": {
+        "operationId": "selectedChanges",
+        "summary": "Follow additions, edits and removals after a snapshot",
+        "parameters": [
+          { "name": "cursor", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 100 } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SelectedChanges" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/agent": {
+      "get": {
+        "operationId": "agentGuide",
+        "summary": "Markdown guide for agents",
+        "responses": { "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/v1/agent/latest": {
+      "get": {
+        "operationId": "agentLatest",
+        "summary": "Recent items as Chinese Markdown for agents",
+        "parameters": [
+          { "name": "window", "in": "query", "schema": { "type": "string", "enum": ["24h", "7d"], "default": "24h" } },
+          { "name": "mode", "in": "query", "schema": { "type": "string", "enum": ["selected", "all"], "default": "selected" } },
+          { "name": "category", "in": "query", "schema": { "type": "string", "examples": ["{{categories}}"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }
+        ],
+        "responses": { "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/v1/agent/search": {
+      "get": {
+        "operationId": "agentSearch",
+        "summary": "Search items as Chinese Markdown for agents",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 2, "maxLength": 200 } },
+          { "name": "window", "in": "query", "schema": { "type": "string", "enum": ["24h", "7d"], "default": "7d" } },
+          { "name": "category", "in": "query", "schema": { "type": "string", "examples": ["{{categories}}"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }
+        ],
+        "responses": { "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/v1/agent/daily": {
+      "get": {
+        "operationId": "agentDaily",
+        "summary": "Latest daily report as Chinese Markdown",
+        "responses": {
+          "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/agent/daily/{date}": {
+      "get": {
+        "operationId": "agentDailyByDate",
+        "summary": "Daily report by date as Chinese Markdown",
+        "parameters": [
+          { "name": "date", "in": "path", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/agent/weekly": {
+      "get": {
+        "operationId": "agentWeekly",
+        "summary": "Latest weekly report as Chinese Markdown",
+        "responses": {
+          "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/agent/weekly/{week}": {
+      "get": {
+        "operationId": "agentWeeklyByWeek",
+        "summary": "Weekly report by ISO week as Chinese Markdown",
+        "parameters": [
+          { "name": "week", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" } }
+        ],
+        "responses": {
+          "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/agent/directions": {
+      "get": {
+        "operationId": "agentDirections",
+        "summary": "Active and emerging research directions as Chinese Markdown",
+        "responses": { "200": { "description": "Markdown", "content": { "text/markdown": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/radar/public/directions": {
+      "get": {
+        "operationId": "publicDirections",
+        "summary": "Active and emerging research directions aggregated from selected papers",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RadarDirectionsResponse" } } } }
+        }
+      }
+    },
+    "/api/radar/public/display": {
+      "get": {
+        "operationId": "publicDisplay",
+        "summary": "Current public display toggles",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RadarPublicSettings" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "IfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "schema": { "type": "string" },
+        "description": "ETag from a previous response; an unchanged resource returns 304."
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Problem JSON",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "detail", "code", "requestId"],
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "code": { "type": "string" },
+          "requestId": { "type": "string" },
+          "retryAfter": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "Attribution": {
+        "type": "object",
+        "required": ["name", "url"],
+        "properties": { "name": { "type": "string" }, "url": { "type": "string", "format": "uri" } }
+      },
+      "Paper": {
+        "type": ["object", "null"],
+        "required": ["sourceType", "authors", "journal", "stage", "doi", "issn", "volume", "issue", "pages", "publisher", "pdfUrl", "originalAbstract"],
+        "properties": {
+          "sourceType": { "type": "string", "enum": ["journal", "conference", "preprint", "industry", "policy", "other"] },
+          "authors": { "type": "array", "items": { "type": "string" } },
+          "journal": { "type": ["string", "null"] },
+          "stage": { "type": ["string", "null"] },
+          "doi": { "type": ["string", "null"] },
+          "issn": { "type": "array", "items": { "type": "string" } },
+          "volume": { "type": ["string", "null"] },
+          "issue": { "type": ["string", "null"] },
+          "pages": { "type": ["string", "null"] },
+          "publisher": { "type": ["string", "null"] },
+          "pdfUrl": { "type": ["string", "null"], "format": "uri" },
+          "originalAbstract": { "type": ["string", "null"] }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": ["id", "title", "originalTitle", "summary", "paper", "source", "links", "publishedAt", "discoveredAt", "category", "score", "selected", "reason", "attribution"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "originalTitle": { "type": ["string", "null"] },
+          "summary": { "type": ["string", "null"] },
+          "paper": { "$ref": "#/components/schemas/Paper" },
+          "source": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+          "links": { "type": "object", "required": ["aihot", "original"], "properties": { "aihot": { "type": "string", "format": "uri" }, "original": { "type": "string", "format": "uri" } } },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "discoveredAt": { "type": "string", "format": "date-time" },
+          "category": { "type": ["string", "null"], "examples": ["{{categories}}"], "description": "Current values: {{categoryList}}." },
+          "score": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "selected": { "type": "boolean" },
+          "reason": { "type": ["string", "null"] },
+          "attribution": { "$ref": "#/components/schemas/Attribution" }
+        }
+      },
+      "ItemMinimal": {
+        "type": "object",
+        "required": ["id", "title", "source", "links", "publishedAt", "discoveredAt", "category", "score", "selected"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "source": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+          "links": { "type": "object", "required": ["aihot"], "properties": { "aihot": { "type": "string", "format": "uri" } } },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "discoveredAt": { "type": "string", "format": "date-time" },
+          "category": { "type": ["string", "null"], "examples": ["{{categories}}"], "description": "Current values: {{categoryList}}." },
+          "score": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "selected": { "type": "boolean" }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": ["count", "hasMore", "nextCursor"],
+        "properties": {
+          "count": { "type": "integer", "minimum": 0 },
+          "hasMore": { "type": "boolean" },
+          "nextCursor": { "type": ["string", "null"] }
+        }
+      },
+      "ItemsResponse": {
+        "type": "object",
+        "required": ["schemaVersion", "query", "items", "page"],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "query": {
+            "type": "object",
+            "required": ["mode", "category", "window", "q", "by", "ordering"],
+            "properties": {
+              "mode": { "type": "string", "enum": ["selected", "all"] },
+              "category": { "type": ["string", "null"], "examples": ["{{categories}}"], "description": "Current values: {{categoryList}}." },
+              "window": { "type": "string", "enum": ["24h", "7d"] },
+              "q": { "type": ["string", "null"], "minLength": 2, "maxLength": 200 },
+              "by": { "type": "string", "enum": ["timeline", "published"] },
+              "ordering": { "type": "string", "enum": ["timelineDesc", "publishedAtDesc"] }
+            }
+          },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Item" } },
+          "page": { "$ref": "#/components/schemas/Page" }
+        }
+      },
+      "DailyContentLinks": {
+        "type": "object",
+        "required": ["aihot", "original"],
+        "properties": { "aihot": { "type": ["string", "null"], "format": "uri" }, "original": { "type": "string", "format": "uri" } }
+      },
+      "DailyEntry": {
+        "type": "object",
+        "required": ["date", "generatedAt", "leadTitle", "leadParagraph", "links", "attribution"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "leadTitle": { "type": ["string", "null"] },
+          "leadParagraph": { "type": ["string", "null"] },
+          "links": { "type": "object", "required": ["aihot"], "properties": { "aihot": { "type": "string", "format": "uri" } } },
+          "attribution": { "$ref": "#/components/schemas/Attribution" }
+        }
+      },
+      "DailiesResponse": {
+        "type": "object",
+        "required": ["schemaVersion", "count", "items"],
+        "properties": { "schemaVersion": { "const": 1 }, "count": { "type": "integer", "minimum": 0 }, "items": { "type": "array", "items": { "$ref": "#/components/schemas/DailyEntry" } } }
+      },
+      "DailyReport": {
+        "type": "object",
+        "required": ["date", "generatedAt", "windowStart", "windowEnd", "links", "lead", "sections", "flashes"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "windowStart": { "type": "string", "format": "date-time" },
+          "windowEnd": { "type": "string", "format": "date-time" },
+          "links": { "type": "object", "required": ["aihot"], "properties": { "aihot": { "type": "string", "format": "uri" } } },
+          "attribution": { "$ref": "#/components/schemas/Attribution" },
+          "lead": {
+            "anyOf": [
+              { "type": "object", "required": ["title", "leadParagraph"], "properties": { "title": { "type": "string" }, "leadParagraph": { "type": "string" } } },
+              { "type": "null" }
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "items"],
+              "properties": {
+                "label": { "type": "string" },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["title", "summary", "source", "links", "attribution"],
+                    "properties": {
+                      "title": { "type": "string" },
+                      "originalTitle": { "type": ["string", "null"] },
+                      "paper": { "anyOf": [{ "$ref": "#/components/schemas/Paper" }, { "type": "null" }] },
+                      "summary": { "type": "string" },
+                      "source": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+                      "links": { "$ref": "#/components/schemas/DailyContentLinks" },
+                      "attribution": { "$ref": "#/components/schemas/Attribution" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "flashes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title", "source", "links", "publishedAt", "attribution"],
+              "properties": {
+                "title": { "type": "string" },
+                "originalTitle": { "type": ["string", "null"] },
+                "paper": { "anyOf": [{ "$ref": "#/components/schemas/Paper" }, { "type": "null" }] },
+                "source": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+                "links": { "$ref": "#/components/schemas/DailyContentLinks" },
+                "publishedAt": { "type": "string", "format": "date-time" },
+                "attribution": { "$ref": "#/components/schemas/Attribution" }
+              }
+            }
+          }
+        }
+      },
+      "DailyResponse": {
+        "type": "object",
+        "required": ["schemaVersion", "report"],
+        "properties": { "schemaVersion": { "const": 1 }, "report": { "$ref": "#/components/schemas/DailyReport" } }
+      },
+      "PeriodEntry": {
+        "type": "object",
+        "required": ["periodStart", "periodEnd", "generatedAt", "headline", "links", "attribution"],
+        "properties": {
+          "periodStart": { "type": ["string", "null"], "format": "date" },
+          "periodEnd": { "type": ["string", "null"], "format": "date" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "headline": { "type": ["string", "null"] },
+          "links": { "type": "object", "required": ["aihot"], "properties": { "aihot": { "type": "string", "format": "uri" } } },
+          "attribution": { "$ref": "#/components/schemas/Attribution" }
+        }
+      },
+      "WeeklyEntry": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PeriodEntry" },
+          { "type": "object", "required": ["week"], "properties": { "week": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" } } }
+        ]
+      },
+      "WeekliesResponse": {
+        "type": "object",
+        "required": ["schemaVersion", "count", "items"],
+        "properties": { "schemaVersion": { "const": 1 }, "count": { "type": "integer", "minimum": 0 }, "items": { "type": "array", "items": { "$ref": "#/components/schemas/WeeklyEntry" } } }
+      },
+      "PeriodReport": {
+        "type": "object",
+        "required": ["periodStart", "periodEnd", "generatedAt", "windowStart", "windowEnd", "links", "headline", "overview", "sections"],
+        "properties": {
+          "periodStart": { "type": ["string", "null"], "format": "date" },
+          "periodEnd": { "type": ["string", "null"], "format": "date" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "windowStart": { "type": "string", "format": "date-time" },
+          "windowEnd": { "type": "string", "format": "date-time" },
+          "links": { "type": "object", "required": ["aihot"], "properties": { "aihot": { "type": "string", "format": "uri" } } },
+          "attribution": { "$ref": "#/components/schemas/Attribution" },
+          "headline": { "type": ["string", "null"] },
+          "overview": { "type": ["string", "null"] },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "summary", "items"],
+              "properties": {
+                "label": { "type": "string" },
+                "summary": { "type": ["string", "null"] },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["title", "summary", "source", "links", "publishedAt", "attribution"],
+                    "properties": {
+                      "title": { "type": "string" },
+                      "originalTitle": { "type": ["string", "null"] },
+                      "paper": { "anyOf": [{ "$ref": "#/components/schemas/Paper" }, { "type": "null" }] },
+                      "summary": { "type": "string" },
+                      "source": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+                      "links": { "$ref": "#/components/schemas/DailyContentLinks" },
+                      "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+                      "attribution": { "$ref": "#/components/schemas/Attribution" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "WeeklyReport": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PeriodReport" },
+          { "type": "object", "required": ["week"], "properties": { "week": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" } } }
+        ]
+      },
+      "WeeklyResponse": {
+        "type": "object",
+        "required": ["schemaVersion", "report"],
+        "properties": { "schemaVersion": { "const": 1 }, "report": { "$ref": "#/components/schemas/WeeklyReport" } }
+      },
+      "SelectedRemove": {
+        "type": "object",
+        "required": ["op", "changedAt", "id"],
+        "properties": { "op": { "const": "remove" }, "changedAt": { "type": "string", "format": "date-time" }, "id": { "type": "string" } }
+      },
+      "SelectedUpsert": {
+        "type": "object",
+        "required": ["op", "changedAt", "item"],
+        "properties": { "op": { "const": "upsert" }, "changedAt": { "type": "string", "format": "date-time" }, "item": { "$ref": "#/components/schemas/Item" } }
+      },
+      "SelectedUpsertMinimal": {
+        "type": "object",
+        "required": ["op", "changedAt", "item"],
+        "properties": { "op": { "const": "upsert" }, "changedAt": { "type": "string", "format": "date-time" }, "item": { "$ref": "#/components/schemas/ItemMinimal" } }
+      },
+      "SelectedSnapshot": {
+        "type": "object",
+        "required": ["schemaVersion", "asOf", "fields", "cursor", "count", "hasMore", "nextPage", "items"],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "asOf": { "type": "string", "format": "date-time" },
+          "fields": { "type": "string", "enum": ["default", "minimal"] },
+          "cursor": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "hasMore": { "type": "boolean" },
+          "nextPage": { "type": ["string", "null"] },
+          "items": { "type": "array", "items": { "oneOf": [{ "$ref": "#/components/schemas/Item" }, { "$ref": "#/components/schemas/ItemMinimal" }] } }
+        }
+      },
+      "SelectedChanges": {
+        "type": "object",
+        "required": ["schemaVersion", "fields", "cursor", "count", "hasMore", "changes"],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "fields": { "type": "string", "enum": ["default", "minimal"] },
+          "cursor": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "hasMore": { "type": "boolean" },
+          "changes": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "$ref": "#/components/schemas/SelectedUpsert" },
+                { "$ref": "#/components/schemas/SelectedUpsertMinimal" },
+                { "$ref": "#/components/schemas/SelectedRemove" }
+              ]
+            }
+          }
+        }
+      },
+      "RadarDirectionSummary": {
+        "type": "object",
+        "required": ["name", "description", "configured", "count7d", "count30d", "countTotal", "firstSeenAt", "latestAt", "latestTitle", "latestItemId", "latestOriginalUrl", "emerging"],
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "configured": { "type": "boolean" },
+          "count7d": { "type": "integer" },
+          "count30d": { "type": "integer" },
+          "countTotal": { "type": "integer" },
+          "firstSeenAt": { "type": ["string", "null"], "format": "date-time" },
+          "latestAt": { "type": ["string", "null"], "format": "date-time" },
+          "latestTitle": { "type": ["string", "null"] },
+          "latestItemId": { "type": ["string", "null"] },
+          "latestOriginalUrl": { "type": ["string", "null"], "format": "uri" },
+          "emerging": { "type": "boolean" }
+        }
+      },
+      "RadarDirectionsResponse": {
+        "type": "object",
+        "required": ["generatedAt", "windowDays", "baselineReady", "active", "emerging", "configured"],
+        "properties": {
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "windowDays": { "type": "integer" },
+          "baselineReady": { "type": "boolean" },
+          "active": { "type": "array", "items": { "$ref": "#/components/schemas/RadarDirectionSummary" } },
+          "emerging": { "type": "array", "items": { "$ref": "#/components/schemas/RadarDirectionSummary" } },
+          "configured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "description", "count30d"],
+              "properties": { "name": { "type": "string" }, "description": { "type": "string" }, "count30d": { "type": "integer" } }
+            }
+          }
+        }
+      },
+      "RadarDisplaySettings": {
+        "type": "object",
+        "required": ["authors", "journal", "stage", "doi", "originalTitle", "originalAbstract", "pdfLink", "volumeIssuePages"],
+        "properties": {
+          "authors": { "type": "boolean" },
+          "journal": { "type": "boolean" },
+          "stage": { "type": "boolean" },
+          "doi": { "type": "boolean" },
+          "originalTitle": { "type": "boolean" },
+          "originalAbstract": { "type": "boolean" },
+          "pdfLink": { "type": "boolean" },
+          "volumeIssuePages": { "type": "boolean" }
+        }
+      },
+      "RadarPublicSettings": {
+        "type": "object",
+        "required": ["display"],
+        "properties": { "display": { "$ref": "#/components/schemas/RadarDisplaySettings" } }
+      }
+    }
+  }
+}

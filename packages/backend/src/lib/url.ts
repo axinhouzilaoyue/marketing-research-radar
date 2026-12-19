@@ -149,6 +149,22 @@ function embeddedIpv4(hi: number, lo: number): [number, number, number, number] 
 }
 
 /**
+ * 198.18.0.0/15 is used by Clash/Surge fake-IP DNS for ordinary host names. It is accepted only
+ * when it came from resolving a hostname; a URL written directly with a 198.18.x.x address stays blocked.
+ */
+function isFakeIpAddress(address: string): boolean {
+  const v4 = parseIpv4(address);
+  if (v4) return v4[0] === 198 && (v4[1] === 18 || v4[1] === 19);
+  const g = ipv6Groups(address);
+  if (!g) return false;
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    const [a, b] = embeddedIpv4(g[6]!, g[7]!);
+    return a === 198 && (b === 18 || b === 19);
+  }
+  return false;
+}
+
+/**
  * True when an address must never be fetched: loopback, private, link-local, metadata, multicast,
  * reserved and documentation ranges, including IPv4 addresses carried inside IPv6 (mapped,
  * compatible, NAT64, 6to4) and Teredo, whose real endpoint cannot be judged.
@@ -199,8 +215,10 @@ function privateServiceAddress(address: string): boolean {
 }
 
 /** A listed private feed host (PRIVATE_FEED_HOSTS) may also use private service addresses. */
-function refusedAddress(address: string, listed: boolean): boolean {
-  return isBlockedAddress(address) && !(listed && privateServiceAddress(address));
+function refusedAddress(address: string, listed: boolean, fromHostname = false): boolean {
+  if (!isBlockedAddress(address)) return false;
+  if (fromHostname && isFakeIpAddress(address)) return false;
+  return !(listed && privateServiceAddress(address));
 }
 
 function blockedHostname(host: string): boolean {
@@ -225,7 +243,7 @@ export async function assertPublicUrl(url: string, allowPrivate = false, resolve
   const addresses = literal ? [{ address: host }] : resolve ? (await resolve(host)).map((address) => ({ address })) : await lookup(host, { all: true });
   if (addresses.length === 0) throw new Error(`No address for ${host}`);
   for (const { address } of addresses) {
-    if (refusedAddress(address, listed)) throw new Error(`Blocked private address for ${host}`);
+    if (refusedAddress(address, listed, !literal)) throw new Error(`Blocked private address for ${host}`);
   }
   return u;
 }
@@ -246,7 +264,8 @@ export function guardedLookup(hostname: string, options: { all?: boolean; family
   }
   lookup(hostname, { all: true, family: opts.family ?? 0 }).then(
     (list) => {
-      const bad = list.find((a) => refusedAddress(a.address, listed));
+      const fromHostname = net.isIP(hostname.replace(/^\[|\]$/g, "")) === 0;
+      const bad = list.find((a) => refusedAddress(a.address, listed, fromHostname));
       if (bad || list.length === 0) {
         callback(Object.assign(new Error(`Blocked private address for ${hostname}`), { code: "EBLOCKED" }), opts.all ? [] : "", 0);
         return;

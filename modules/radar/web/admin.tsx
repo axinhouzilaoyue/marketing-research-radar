@@ -289,9 +289,9 @@ export default function RadarAdminPage() {
           {error && <div className="mt-4 rounded-control border border-hot/30 bg-hot/10 px-3 py-2 text-ui-label text-hot">{error}</div>}
           {!session.adminConfigured ? (
             <div className="mt-5 space-y-3 rounded-control border border-line bg-bg p-4 text-ui-label leading-relaxed text-ink-2">
-              <p className="font-semibold text-ink">后台密码尚未初始化</p>
-              <p>Docker 首次启动会自动生成管理后台密码并打印在容器日志中，同时保存在数据卷的 <code className="rounded-control bg-bg-sunk px-1 py-0.5">/data/secrets.json</code>。</p>
-              <p>本地开发可在 <code className="rounded-control bg-bg-sunk px-1 py-0.5">.env</code> 中设置 <code className="rounded-control bg-bg-sunk px-1 py-0.5">ADMIN_PASSWORD</code> 和 <code className="rounded-control bg-bg-sunk px-1 py-0.5">SESSION_SECRET</code>，或运行 <code className="rounded-control bg-bg-sunk px-1 py-0.5">npm run init-env</code>。</p>
+              <p className="font-semibold text-ink">后台密码尚未配置</p>
+              <p>请在 <code className="rounded-control bg-bg-sunk px-1 py-0.5">docker-compose.yml</code> 的 <code className="rounded-control bg-bg-sunk px-1 py-0.5">app.environment</code> 中设置 <code className="rounded-control bg-bg-sunk px-1 py-0.5">ADMIN_PASSWORD</code>，再重启容器；密码不会随机生成。</p>
+              <p>本地开发可在 <code className="rounded-control bg-bg-sunk px-1 py-0.5">.env</code> 中设置 <code className="rounded-control bg-bg-sunk px-1 py-0.5">ADMIN_PASSWORD</code> 和 <code className="rounded-control bg-bg-sunk px-1 py-0.5">SESSION_SECRET</code>；<code className="rounded-control bg-bg-sunk px-1 py-0.5">npm run init-env</code> 只生成内部密钥，后台密码需要自己填写。</p>
             </div>
           ) : (
             <form onSubmit={login} className="mt-5 space-y-3">
@@ -368,8 +368,26 @@ export default function RadarAdminPage() {
   const saveNetwork = () => void run("network", async () => {
     const res = await api<{ network: RadarNetworkSettings }>("/network", { method: "PUT", body: JSON.stringify(network) });
     setNetwork(res.network);
-    setConfig((current) => current ? { ...current, network: res.network } : current);
-    setNotice("出网代理已保存，后续抓取立即生效。");
+    setConfig((current) => {
+      if (!current) return current;
+      const origin = res.network.siteUrl;
+      return {
+        ...current,
+        network: res.network,
+        site: {
+          ...current.site,
+          siteUrl: origin,
+          rss: {
+            selected: `${origin}/feed.xml`,
+            all: `${origin}/feed/all.xml`,
+            daily: `${origin}/feed/daily.xml`,
+            weekly: `${origin}/feed/weekly.xml`,
+            directions: `${origin}/feed/directions.xml`,
+          },
+        },
+      };
+    });
+    setNotice("站点地址与出网代理已保存，链接和后续抓取立即生效。");
   });
 
   const persistModel = async () => {
@@ -872,9 +890,32 @@ export default function RadarAdminPage() {
 
         {tab === "site" && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="站点与定时任务" description="当前站点为公开只读，读者无需登录；管理后台使用密码登录。">
-              <dl className="space-y-3 text-ui-label">
-                <div><dt className="text-ink-4">站点地址</dt><dd className="mt-0.5 break-all font-mono text-ui-caption-lg text-ink-2">{config.site.siteUrl}</dd></div>
+            <Card
+              title="站点与网络"
+              description="站点地址用于 RSS、分享链接和原文跳转；出网代理用于抓取海外期刊（Crossref / OpenAlex）。保存后立即生效，无需重启。"
+              actions={<button type="button" onClick={saveNetwork} disabled={busy !== null} className={btnPrimary}>{busy === "network" ? "保存中…" : "保存"}</button>}
+            >
+              <div className="space-y-3">
+                <Field label="站点地址" hint="你实际访问这个站点的地址，例如 http://192.168.1.50:3000 或 https://radar.example.com。只填协议、域名/IP 和端口，不要带路径。">
+                  <input
+                    type="url"
+                    value={network.siteUrl}
+                    onChange={(event) => setNetwork({ ...network, siteUrl: event.target.value })}
+                    className={inputClass}
+                    placeholder="http://localhost:3000"
+                  />
+                </Field>
+                <Field label="HTTP 代理地址（可选）" hint="抓取海外期刊时使用，例如 http://192.168.1.50:7890（宿主机局域网 IP）；留空表示直连。不要填 127.0.0.1，容器里的 127.0.0.1 指容器自身。">
+                  <input
+                    type="url"
+                    value={network.egressProxyUrl}
+                    onChange={(event) => setNetwork({ ...network, egressProxyUrl: event.target.value })}
+                    className={inputClass}
+                    placeholder="http://192.168.1.50:7890"
+                  />
+                </Field>
+              </div>
+              <dl className="mt-5 grid gap-3 border-t border-line-soft pt-4 text-ui-label sm:grid-cols-3">
                 <div><dt className="text-ink-4">时区</dt><dd className="mt-0.5 text-ink-2">{config.site.timezone}</dd></div>
                 <div><dt className="text-ink-4">日报</dt><dd className="mt-0.5 text-ink-2">每天 {config.site.dailyTime}</dd></div>
                 <div><dt className="text-ink-4">周报</dt><dd className="mt-0.5 text-ink-2">每周一 {config.site.weeklyTime}</dd></div>
@@ -882,22 +923,6 @@ export default function RadarAdminPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={() => compose("due")} disabled={busy !== null} className={btnSecondary}>补齐到期报告</button>
               </div>
-            </Card>
-
-            <Card
-              title="出网代理"
-              description="抓取海外期刊（Crossref / OpenAlex）或海外网页时使用的 HTTP 代理。留空表示直连；保存后立即生效，无需重启。"
-              actions={<button type="button" onClick={saveNetwork} disabled={busy !== null} className={btnPrimary}>{busy === "network" ? "保存中…" : "保存代理"}</button>}
-            >
-              <Field label="HTTP 代理地址" hint="例如 http://host.docker.internal:7890（宿主机代理）或 http://192.168.1.2:7890（局域网代理）；只支持 HTTP/HTTPS。">
-                <input
-                  type="url"
-                  value={network.egressProxyUrl}
-                  onChange={(event) => setNetwork({ ...network, egressProxyUrl: event.target.value })}
-                  className={inputClass}
-                  placeholder="http://host.docker.internal:7890"
-                />
-              </Field>
             </Card>
 
             <Card title="RSS 订阅" description="所有 RSS 均为公开地址，可直接添加到任意阅读器。">

@@ -19,7 +19,7 @@ flowchart LR
 |---|---|---|
 | api | `apps/api/` | Fastify，提供网页 SSR、REST API、RSS、公开研究方向接口与管理后台接口 |
 | worker | `apps/worker/` | 定时抓取信源、调用模型分析论文、发布内容、生成日报和周报 |
-| db | PostgreSQL | 必需；保存信源、文章、分析结果、公开内容、报告、任务队列和后台设置 |
+| postgres | PostgreSQL | 必需；保存信源、文章、分析结果、公开内容、报告、任务队列和后台设置 |
 
 生产环境只有 API 和 worker 两个 Node 进程，由同一个应用容器启动（`scripts/start.ts` 负责迁移、默认信源导入和进程管理），API 直接托管 `apps/web` 的构建产物；不需要单独的 web 服务。
 
@@ -46,7 +46,7 @@ flowchart LR
 - **摘要补全**：Crossref 缺摘要时按 DOI 批量查 OpenAlex，补全后的摘要写入 `excerpt` 与 `paper_meta.originalAbstract`；后续重抓不会覆盖已有摘要。
 - **公开展示匿名**：网页、RSS 和 API 都不需要登录；后台 `/admin` 和管理接口需要密码会话。
 - **密钥不进入前端**：模型 API Key 使用 `RADAR_MASTER_KEY` 以 AES-256-GCM 加密写入数据库，管理接口只返回脱敏值；容器部署时内部密钥自动生成并保存到 `/data/secrets.json`，`.env` 被 `.dockerignore` 排除，不会进入镜像。
-- **运行配置可在后台修改**：出网代理等网络设置保存在数据库，由后台「站点与网络」管理，变更后通过 PostgreSQL NOTIFY 让 API 与 worker 立即生效。
+- **运行配置可在后台修改**：站点地址、出网代理等运行设置保存在数据库，由后台「站点与网络」管理，变更后通过 PostgreSQL NOTIFY 让 API 与 worker 立即生效。
 - **低配置友好**：分析并发为 2，Gzip/ETag 缓存公开响应；Crossref 全局串行且约 1 秒间隔，429 按 `Retry-After` 退避；没有摘要的国际期刊论文只做标题级轻量判断，不逐个请求出版社页面；Compose 默认 Node 堆 384 MB、数据库连接池 6。
 - **不漏看核心期刊**：核心期刊论文（规则排除的征稿/内容拒绝除外）不会被模型低分隐藏；`/all` 最多翻最近 20,000 条，站内搜索会匹配全部已收录内容（结果最多翻 20,000 条），`/feed/all.xml` 保留最近 7 天最多 200 条，`mode=all` 接口支持 7 天/24 小时窗口。模型分数只决定是否进入首页、日报和周报精选。
 - **公开读取统一**：所有公开出口从 `packages/backend/src/publication/` 和模块公开路由读取，页面打开不触发模型调用。

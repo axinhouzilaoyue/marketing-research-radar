@@ -1,6 +1,6 @@
 // 站点身份和读者看得到的文案。换成你的行业时，先改这个文件。
 // 网页和后端都读它；改完推送后由 GitHub Actions 重建镜像，再在服务器拉取新镜像即可生效。
-// 域名不在这里：部署时用环境变量 SITE_URL 设置。
+// 域名不在这里：部署后在后台「站点与网络」设置，本地开发可用 SITE_URL 环境变量兜底。
 
 import type { Founder } from "@aihot/contracts/site-config";
 
@@ -43,7 +43,7 @@ export const SITE = {
   since: null as string | null,
   /** 界面语言（HTML lang、og:locale）。 */
   locale: "zh-CN",
-  /** 默认域名，只在没设置 SITE_URL 时使用。 */
+  /** 默认域名，只在后台未设置站点地址且没有 SITE_URL 时使用。 */
   defaultUrl: "http://localhost:3000",
   /** 标准图标（favicon.ico、icon.png、icon-192.png、apple-icon.png、logo.svg）以外也放在网站根目录的图标，site/brand/ 里的文件名（选填）；manifest.webmanifest 或外站引用了它们时用。 */
   rootIcons: [] as string[],

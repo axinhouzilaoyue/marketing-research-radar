@@ -56,8 +56,10 @@ function fonts() {
 export type Node = { type: string; props: Record<string, unknown> & { style?: Record<string, unknown>; children?: unknown } };
 export const h = (type: string, style: Record<string, unknown>, children?: unknown, extra: Record<string, unknown> = {}): Node => ({ type, props: { style, children, ...extra } });
 
-/** The site's host as shown on cards. */
-export const SITE_HOST = new URL(config.siteUrl).host;
+/** The site's host as currently configured, shown on cards. */
+export function siteHost(): string {
+  return new URL(config.siteUrl).host;
+}
 
 /** Width over height of an SVG: its viewBox, else its width and height. */
 function aspect(svg: string): number {
@@ -137,7 +139,7 @@ async function tree(card: OgCard): Promise<Node> {
     [
       h("div", { display: "flex", alignItems: "center", justifyContent: "space-between" }, [
         (await brandMark("wordmark-dark.svg", 40)) ?? nameMark(34, "#e6eded", "#2ce2e8"),
-        h("div", { display: "flex", fontSize: 24, color: "#82939a" }, SITE_HOST),
+        h("div", { display: "flex", fontSize: 24, color: "#82939a" }, siteHost()),
       ]),
       h("div", { display: "flex", marginTop: 56, alignItems: "center" }, [
         h("div", { width: 10, height: 10, borderRadius: 999, backgroundColor: accent, marginRight: 14 }),
@@ -241,7 +243,7 @@ async function render(name: string, size: { width: number; height: number }, tre
 
 export function ogEtag(card: OgCard): string {
   // Added font names go into the key, so an image drawn before a font was added is drawn again; with none the key is unchanged.
-  const hash = createHash("sha256").update(OG_TEMPLATE_VERSION).update(FALLBACK_FONTS.join());
+  const hash = createHash("sha256").update(OG_TEMPLATE_VERSION).update(FALLBACK_FONTS.join()).update(siteHost());
   return hash.update(JSON.stringify(card)).digest("hex").slice(0, 24);
 }
 

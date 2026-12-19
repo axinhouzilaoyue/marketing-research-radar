@@ -43,7 +43,7 @@ const credentialsDir = env.AIHOT_CREDENTIALS_DIR || DEPLOYMENT.credentialsDir;
 export const config = {
   databaseUrl: str("DATABASE_URL", "postgres://127.0.0.1:5432/aihot"),
   apiPort: int("API_PORT", 3001),
-  // Every generated absolute link uses this address, whatever Host a request arrives with.
+  // Startup default for absolute links; the site address saved in /admin overrides it at runtime.
   siteUrl: str("SITE_URL", SITE.defaultUrl).replace(/\/+$/, ""),
   /** Optional environment fallback; the admin network setting takes precedence. */
   egressProxyUrl: env.EGRESS_PROXY_URL || null,

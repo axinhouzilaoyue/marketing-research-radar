@@ -425,8 +425,9 @@ export async function siteInfo(): Promise<RadarSiteInfo> {
 }
 
 export async function adminConfig(): Promise<RadarAdminConfig> {
-  const [directions, selection, display, network, model, site] = await Promise.all([
-    getDirections(), getSelection(), getDisplay(), getNetworkSettings(), modelView(), siteInfo(),
+  const network = await getNetworkSettings();
+  const [directions, selection, display, model, site] = await Promise.all([
+    getDirections(), getSelection(), getDisplay(), modelView(), siteInfo(),
   ]);
   return { directions, selection, display, network, model, site };
 }

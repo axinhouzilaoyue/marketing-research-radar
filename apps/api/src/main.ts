@@ -1,6 +1,7 @@
 import { assertProductionSecrets, config } from "@aihot/backend/config";
 import { closeDb, setDbSessionTimeouts } from "@aihot/backend/db";
 import { logError } from "@aihot/backend/lib/log-error";
+import { getNetworkSettings, setFallbackSiteUrl } from "@aihot/backend/lib/network-settings";
 import { installModules } from "@aihot/backend/modules";
 import { SERVER_MODULES } from "@aihot/site/modules/server";
 import { DEPLOYMENT } from "@aihot/site";
@@ -19,6 +20,11 @@ assertProductionSecrets([
   ["auth", "RADAR_MASTER_KEY"],
   ...DEPLOYMENT.requiredSecrets,
 ]);
+try {
+  await getNetworkSettings();
+} catch {
+  // First run before migrations or database unavailable: keep the environment/default site address.
+}
 
 const enableWeb = process.env.NODE_ENV === "production" || hasWebBuild();
 const app = await buildApp({ originCache: true, l0Snapshots: true, web: enableWeb });
@@ -37,6 +43,8 @@ if (process.env.SITE_URL) {
   if (site.port === "0") {
     site.port = new URL(address).port;
     process.env.SITE_URL = site.origin;
+    config.siteUrl = site.origin;
+    setFallbackSiteUrl(site.origin);
   }
 }
 startHeartbeat(`api:${config.apiPort}`);

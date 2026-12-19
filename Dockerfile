@@ -31,7 +31,7 @@ ENV NODE_ENV=production \
     AIHOT_DATA_DIR=/data \
     COLLECT_ENABLED=true \
     MODEL_CALLS_ENABLED=true \
-    DATABASE_URL=postgres://mrr:mrr@db:5432/mrr \
+    DATABASE_URL=postgres://mrr:mrr@postgres:5432/mrr \
     DATABASE_POOL_MAX=6 \
     NODE_OPTIONS=--max-old-space-size=384
 COPY --from=build --chown=node:node /app /app

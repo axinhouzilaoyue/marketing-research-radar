@@ -56,7 +56,9 @@ export function feedMeta(id: ItemFeedKind | ReportKind) {
 }
 
 /** RSS <author> needs an address: a no-reply one on the site's own domain. */
-const AUTHOR = `noreply@${new URL(config.siteUrl).hostname}`;
+function author(): string {
+  return `noreply@${new URL(config.siteUrl).hostname}`;
+}
 
 function cdata(s: string): string {
   return `<![CDATA[${s.replace(/]]>/g, "]]]]><![CDATA[>").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")}]]>`;
@@ -148,7 +150,7 @@ function itemXml(r: FeedRow, includeContent: boolean): string {
       <link>${aihot}</link>
       <description>${cdata(description)}</description>${content}${category}${pubDate}
       <guid isPermaLink="false">${escapeXml(r.id)}</guid>
-      <author>${escapeXml(AUTHOR)} (${escapeXml(r.source_name)})</author>
+      <author>${escapeXml(author())} (${escapeXml(r.source_name)})</author>
     </item>`;
 }
 
@@ -220,7 +222,7 @@ function issueXml(kind: ReportKind, r: FeedIssue): string {
       <description>${cdata(description)}</description>
       <pubDate>${r.generatedAt.toUTCString()}</pubDate>
       <guid isPermaLink="false">${kind}-${escapeXml(r.key)}</guid>
-      <author>${escapeXml(AUTHOR)} (${escapeXml(SITE.name)})</author>
+      <author>${escapeXml(author())} (${escapeXml(SITE.name)})</author>
     </item>`;
 }
 

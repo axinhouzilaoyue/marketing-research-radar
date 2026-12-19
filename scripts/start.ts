@@ -2,9 +2,9 @@
 // migrations and the default sources, then run the API and worker as two child processes.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { connect } from "node:net";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import postgres from "postgres";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DATA_DIR = process.env.AIHOT_DATA_DIR || path.join(ROOT, ".data");
@@ -14,14 +14,12 @@ interface StoredSecrets {
   sessionSecret?: string;
   imgProxySignSecret?: string;
   radarMasterKey?: string;
-  adminPassword?: string;
 }
 
 const SECRET_ENV = [
   ["SESSION_SECRET", "sessionSecret"],
   ["IMG_PROXY_SIGN_SECRET", "imgProxySignSecret"],
   ["RADAR_MASTER_KEY", "radarMasterKey"],
-  ["ADMIN_PASSWORD", "adminPassword"],
 ] as const;
 
 function readSecrets(): StoredSecrets {
@@ -45,36 +43,38 @@ function writeSecrets(secrets: StoredSecrets): void {
 
 function ensureSecrets(): void {
   if (process.env.AIHOT_CREDENTIALS_DIR) return;
-  const adminFromEnv = Boolean(process.env.ADMIN_PASSWORD?.trim());
   const stored = readSecrets();
   let changed = false;
-  let generatedAdmin: string | null = null;
+  const legacy = stored as StoredSecrets & { adminPassword?: unknown };
+  if ("adminPassword" in legacy) {
+    delete legacy.adminPassword;
+    changed = true;
+  }
+
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+  if (!adminPassword) {
+    throw new Error("缺少 ADMIN_PASSWORD：请在 docker-compose.yml 的 app.environment 中设置后台登录密码");
+  }
+  if (adminPassword.length < 8) {
+    throw new Error("ADMIN_PASSWORD 至少需要 8 位：请在 docker-compose.yml 的 app.environment 中修改");
+  }
+  process.env.ADMIN_PASSWORD = adminPassword;
+  const legacyPasswordFile = path.join(DATA_DIR, "admin-password");
+  if (existsSync(legacyPasswordFile)) unlinkSync(legacyPasswordFile);
 
   for (const [envName, field] of SECRET_ENV) {
     if (envName === "RADAR_MASTER_KEY" && process.env.RADAR_MASTER_KEY_FILE) continue;
     if (process.env[envName]?.trim()) continue;
     let value = stored[field]?.trim();
     if (!value) {
-      value = field === "adminPassword" ? randomBytes(12).toString("base64url") : randomBytes(32).toString("hex");
+      value = randomBytes(32).toString("hex");
       stored[field] = value;
       changed = true;
-      if (field === "adminPassword") generatedAdmin = value;
     }
     process.env[envName] = value;
   }
 
   if (changed || (!existsSync(SECRETS_FILE) && Object.keys(stored).length > 0)) writeSecrets(stored);
-  if (process.env.ADMIN_PASSWORD) {
-    mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-    const passwordFile = path.join(DATA_DIR, "admin-password");
-    writeFileSync(passwordFile, `${process.env.ADMIN_PASSWORD}\n`, { mode: 0o600 });
-    chmodSync(passwordFile, 0o600);
-  }
-  if (generatedAdmin) {
-    console.log(`[start] 已生成管理后台密码：${generatedAdmin}（保存在 ${SECRETS_FILE}）`);
-  } else if (!adminFromEnv) {
-    console.log(`[start] 管理后台密码使用 ${SECRETS_FILE} 中已保存的配置`);
-  }
 }
 
 function wait(ms: number): Promise<void> {
@@ -84,38 +84,21 @@ function wait(ms: number): Promise<void> {
 async function waitForDatabase(timeoutMs = 90_000): Promise<void> {
   const raw = process.env.DATABASE_URL;
   if (!raw) throw new Error("缺少 DATABASE_URL，无法连接 PostgreSQL");
-  const url = new URL(raw);
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (!host) return;
-  const port = Number(url.port || 5432);
   const deadline = Date.now() + timeoutMs;
   let lastError: unknown;
   while (Date.now() < deadline) {
+    const client = postgres(raw, { max: 1, connect_timeout: 3, idle_timeout: 1, onnotice: () => {} });
     try {
-      await new Promise<void>((resolve, reject) => {
-        const socket = connect({ host, port });
-        const timer = setTimeout(() => {
-          socket.destroy();
-          reject(new Error("connect timeout"));
-        }, 3_000);
-        socket.once("connect", () => {
-          clearTimeout(timer);
-          socket.end();
-          resolve();
-        });
-        socket.once("error", (error) => {
-          clearTimeout(timer);
-          socket.destroy();
-          reject(error);
-        });
-      });
+      await client`SELECT 1`;
       return;
     } catch (error) {
       lastError = error;
-      await wait(2_000);
+    } finally {
+      await client.end({ timeout: 1 }).catch(() => {});
     }
+    await wait(2_000);
   }
-  throw new Error(`等待 PostgreSQL 超时（${host}:${port}）：${(lastError as Error)?.message ?? "unknown error"}`, { cause: lastError });
+  throw new Error(`等待 PostgreSQL 就绪超时（${timeoutMs / 1000}s）：${(lastError as Error)?.message ?? "unknown error"}`, { cause: lastError });
 }
 
 function runNode(script: string): Promise<void> {

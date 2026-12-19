@@ -13,7 +13,7 @@
 - **公开阅读**：网页和 RSS 无需登录；RSS 包括精选、全部近期内容、日报、周报和分类订阅。
 - **固定出刊**：北京时间每天 08:00 生成日报，每周一 09:00 生成周报；不生成月报。
 - **轻量部署**：每篇材料只调用一次模型，不启用向量聚类、事件归并和全文翻译等重任务；一个应用容器（内含 API 与 worker 两个进程）加一个 PostgreSQL 容器即可运行，镜像同时支持 `linux/amd64` 与 `linux/arm64`。
-- **后台配置简单**：密码登录后，可在网页里管理研究方向、筛选规则、展示字段、信源、模型 API 和出网代理。模型 API Key 使用自动生成并保存在数据卷的主密钥以 AES-256-GCM 加密保存，页面只显示脱敏值，日志和公开接口不会包含密钥。
+- **后台配置简单**：密码登录后，可在网页里管理研究方向、筛选规则、展示字段、信源、模型 API、站点地址和出网代理。模型 API Key 使用自动生成并保存在数据卷的主密钥以 AES-256-GCM 加密保存，页面只显示脱敏值，日志和公开接口不会包含密钥。
 - **明确不做**：不包含 MCP、模型预算限制、飞书/钉钉推送或反馈页，也不会默认向邮箱、微信等渠道主动推送；每日更新的默认出口是网页和 RSS。
 
 ## 默认信源
@@ -55,22 +55,18 @@ GitHub Actions 构建完成后，直接拉取即可，不需要在本机或树�
 git clone https://github.com/axinhouzilaoyue/marketing-research-radar.git
 cd marketing-research-radar
 
-# 编辑 docker-compose.yml，把 SITE_URL 改成实际访问地址（树莓派 IP 或域名）
-
+# 先把 docker-compose.yml 里的 ADMIN_PASSWORD 改成你自己的密码
 docker compose pull
 docker compose up -d
 ```
 
-用 Dockge 部署时，不需要 clone 或下载其他文件：新建一个 stack，直接粘贴仓库里的 `docker-compose.yml`，只改 `SITE_URL` 即可。
+Compose 只需要把 `app.environment` 的 `ADMIN_PASSWORD` 改成你自己的密码（至少 8 位），没有其他必填配置。用 Dockge 部署时，不需要 clone 或下载其他文件：新建一个 stack，把仓库里的 `docker-compose.yml` 粘贴进去，填好 `ADMIN_PASSWORD` 即可。
 
-打开 `http://localhost:3000`，管理后台在 `http://localhost:3000/admin`。首次启动会自动执行数据库迁移、导入默认信源，并在数据卷生成内部密钥；管理后台密码会打印在容器日志里（也可在 `/data/secrets.json` 的 `adminPassword` 查看）：
+打开 `http://服务器地址:3000`（本机试用 `http://localhost:3000`），管理后台在 `/admin`。首次启动会自动执行数据库迁移、导入默认信源，并在数据卷生成内部密钥（会话密钥、图片签名密钥、模型加密密钥）。
 
-```sh
-docker compose logs app | grep 管理后台密码
-docker compose exec app cat /data/admin-password
-```
+后台登录密码来自 `docker-compose.yml` 中 `app.environment` 的 `ADMIN_PASSWORD`（至少 8 位），不会随机生成。部署前先把它改成你自己的密码；修改密码后重新执行 `docker compose up -d` 即可生效。
 
-想固定后台密码时，在 `docker-compose.yml` 的 `app.environment` 里加一行 `ADMIN_PASSWORD: "你的密码"` 即可。模型 API 在后台「模型 API」里填写，点击「保存并测试」即可加密保存并验证连接；抓海外期刊需要代理时，在后台「站点与网络」→「出网代理」里填写，不需要改 compose。
+首次登录后，在后台「站点与网络」里把站点地址改成你实际访问的地址（例如 `http://192.168.1.50:3000` 或 `https://radar.example.com`），RSS 和分享链接会立即使用新地址。模型 API 在后台「模型 API」里填写，点击「保存并测试」即可加密保存并验证连接；抓海外期刊需要代理时，也在「站点与网络」里填写，不需要改 compose。
 
 应用容器会同时启动 API（网页、REST API 和 RSS）与 worker（抓取、分析和定时报告）两个进程；数据库迁移和默认信源导入也在容器启动时自动完成。
 
@@ -87,7 +83,7 @@ docker compose exec app cat /data/admin-password
 | 筛选与展示 | 调整最低分、学术优先、是否纳入产业与政策、是否排除征稿；控制作者、期刊、阶段、DOI、原标题、原摘要、PDF、卷期页码的公开展示 |
 | 信源 | 搜索并按启用状态、国际期刊、中文期刊或备选筛选；通过 ISSN 添加国际期刊（Crossref），或添加 RSS；修改名称、期刊、类型、发表阶段、作者/摘要选择器和抓取间隔；暂停、启用或立即抓取 |
 | 模型 API | 填写服务商、Base URL、模型名、API Key、温度、最大输出、超时、JSON 模式和额外请求参数；测试连接 |
-| 站点与网络 | 查看站点地址、北京时间排程和 RSS 地址；配置抓取海外期刊的出网代理；补齐到期报告 |
+| 站点与网络 | 设置站点地址、查看北京时间排程和 RSS 地址；配置抓取海外期刊的出网代理；补齐到期报告 |
 
 展示字段会同时作用于公开网页、RSS、Markdown 导出和公开 API；原文链接始终保留。后台里的模型 API Key 只显示脱敏值，留空保存表示沿用现有密钥。
 
@@ -114,17 +110,20 @@ docker compose exec app cat /data/admin-password
 
 ## 配置说明
 
-Docker Compose 默认只需要改 `docker-compose.yml` 里的 `SITE_URL`：
+Docker Compose 只需要填写 `app.environment` 的 `ADMIN_PASSWORD`，其余配置在后台完成：
 
 | 位置 | 说明 |
 |---|---|
-| `SITE_URL` | 对外访问地址，用于生成 RSS、原文跳转和分享链接；部署到服务器时改成实际 IP 或域名 |
+| 后台「站点与网络」→「站点地址」 | 对外访问地址，用于生成 RSS、原文跳转和分享链接；首次启动默认 `http://localhost:3000`，请改成实际 IP 或域名，保存后立即生效 |
 | 后台「站点与网络」 | 配置抓取海外期刊的出网代理；保存后立即生效，不需要改 compose |
 | 后台「模型 API」 | 配置 OpenAI 兼容模型、API Key、超时等参数 |
-| `ADMIN_PASSWORD`（可选） | 想固定后台密码时加入 `app.environment`；不填则首次启动自动生成并打印在日志 |
-| `/data/secrets.json` | 自动生成的会话密钥、图片签名密钥、模型加密主密钥和后台密码；随 `data` 数据卷保存，并与数据库一起备份 |
+| `ADMIN_PASSWORD` | 后台登录密码（至少 8 位），在 `docker-compose.yml` 的 `app.environment` 中设置；留空会拒绝启动，不会随机生成 |
+| `/data/secrets.json` | 自动生成的会话密钥、图片签名密钥和模型加密主密钥；随 `data` 数据卷保存，并与数据库一起备份 |
 | `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED`（可选） | 镜像默认 `true`；需要暂停抓取或模型调用时覆盖为 `false` |
 | `OPENALEX_API_KEY`（可选） | 补全 Crossref 缺失摘要时使用的 OpenAlex API Key，不填也可用公共额度 |
+
+`SITE_URL` 和 `EGRESS_PROXY_URL` 环境变量仅作为本地开发或自动化的启动兜底；后台保存的值优先，Docker 部署不需要设置。
+`ADMIN_PASSWORD` 如果包含 `$`，Compose 会做变量替换，请写成 `$$`。
 
 更多可选环境变量见 `.env.example`；完整部署、反向代理、树莓派、备份和排障说明见 [部署文档](docs/deploy.md)。
 

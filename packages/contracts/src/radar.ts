@@ -27,6 +27,7 @@ export interface RadarDisplaySettings {
 }
 
 export interface RadarNetworkSettings {
+  siteUrl: string;
   egressProxyUrl: string;
 }
 

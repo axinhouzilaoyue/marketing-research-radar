@@ -76,12 +76,13 @@ const fileCache = new Map<string, Entry & { mtime: number }>();
 /** A file's bytes and ETag, read again when it changes; `fill` fills in a public file's placeholders. */
 async function loadFile(file: string, fill = false): Promise<Entry> {
   const s = await stat(file);
-  const cached = fileCache.get(file);
+  const cacheKey = fill ? `${file}|${config.siteUrl}` : file;
+  const cached = fileCache.get(cacheKey);
   if (cached && cached.mtime === s.mtimeMs) return cached;
   let body = await readFile(file);
   if (fill && body.includes("{{")) body = Buffer.from(fillPlaceholders(body.toString("utf8"), /\.(json|webmanifest)$/.test(file)));
   const entry = { body, etag: etagOf(body), mtime: s.mtimeMs };
-  fileCache.set(file, entry);
+  fileCache.set(cacheKey, entry);
   return entry;
 }
 

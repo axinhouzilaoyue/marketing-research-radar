@@ -7,6 +7,7 @@ import { dispatchLocalCacheInvalidation, listenPublicCache } from "@aihot/backen
 import { closeDb, setDbSessionTimeouts } from "@aihot/backend/db";
 import { getBoss, stopBoss, workModuleQueues } from "@aihot/backend/jobs/queue";
 import { stopScheduler } from "@aihot/backend/jobs/scheduler";
+import { getNetworkSettings } from "@aihot/backend/lib/network-settings";
 import { installModules, startModules, stopModules } from "@aihot/backend/modules";
 import { SERVER_MODULES } from "@aihot/site/modules/server";
 import { getDisplay } from "@aihot/backend/radar/settings";
@@ -21,6 +22,11 @@ setDbSessionTimeouts({ statementTimeoutMs: 120_000, idleInTransactionTimeoutMs: 
 setHotImageCacheLimit(0);
 setOriginConcurrencyLimit(4);
 installModules(SERVER_MODULES);
+try {
+  await getNetworkSettings();
+} catch {
+  // Startup continues with the environment/default site address.
+}
 try {
   await getDisplay();
 } catch {
